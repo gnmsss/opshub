@@ -1,0 +1,12 @@
+# build output
+/bin/
+/data/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo

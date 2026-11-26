@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+package opshub.agent.v1;
+
+option go_package = "opshub/gen/opshub/agent/v1;agentv1";
+
+// AgentControlService is served BY THE AGENT over the reverse tunnel
+// (AgentService.Tunnel) and called by opshub-server.
+service AgentControlService {
+  // Terminal runs an interactive login shell in a PTY. The first request
+  // must be `start`.
+  rpc Terminal(stream TerminalRequest) returns (stream TerminalResponse);
+
+  rpc ListDir(ListDirRequest) returns (ListDirResponse);
+  // ReadFile streams a file. The first response carries `info`.
+  rpc ReadFile(ReadFileRequest) returns (stream ReadFileResponse);
+  // WriteFile writes a file atomically. The first request must be `header`.
+  rpc WriteFile(stream WriteFileRequest) returns (WriteFileResponse);
+  rpc MakeDir(MakeDirRequest) returns (MakeDirResponse);
+  rpc Rename(RenameRequest) returns (RenameResponse);
+  rpc Remove(RemoveRequest) returns (RemoveResponse);
+  rpc Chmod(ChmodRequest) returns (ChmodResponse);
+
+  // Exec runs a command (no shell, no PTY) and streams its output. The last
+  // response carries exit_code.
+  rpc Exec(ExecRequest) returns (stream ExecResponse);
+
+  // Docker proxies one request to the local Docker Engine API (unix socket).
+  // The first response carries status and content_type; data follows in
+  // chunks (streaming endpoints such as logs or image pull keep sending).
+  rpc Docker(DockerRequest) returns (stream DockerResponse);
+}
+
+// ---- terminal ----
+
+message TerminalRequest {
+  oneof payload {
+    TerminalStart start = 1;
+    bytes input = 2;
+    TerminalSize resize = 3;
+  }
+}
+
+message TerminalStart {
+  uint32 cols = 1;
+  uint32 rows = 2;
+  // If set, open a shell inside this Docker container instead of on the host.
+  string container = 3;
+}
+
+message TerminalSize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message TerminalResponse {
+  oneof payload {
+    bytes output = 1;
+    int32 exit_code = 2;
+  }
+}
+
+// ---- files ----
+
+message FileInfo {
+  string name = 1;
+  string path = 2;
+  int64 size = 3;
+  uint32 mode = 4; // permission bits, e.g. 0755
+  string mode_string = 5; // e.g. "drwxr-xr-x"
+  int64 mod_time = 6; // unix seconds
+  bool is_dir = 7;
+  bool is_symlink = 8;
+  string link_target = 9;
+  string owner = 10;
+  string group = 11;
+}
+
+message ListDirRequest {
+  string path = 1; // empty = the agent user's home directory
+}
+
+message ListDirResponse {
+  string path = 1; // absolute, cleaned
+  repeated FileInfo entries = 2;
+}
+
+message ReadFileRequest {
+  string path = 1;
+  int64 max_size = 2; // if > 0, fail with FAILED_PRECONDITION when larger
+}
+
+message ReadFileResponse {
+  FileInfo info = 1; // first message only
+  bytes data = 2;
+}
+
+message WriteFileRequest {
+  oneof payload {
+    WriteFileHeader header = 1;
+    bytes data = 2;
+  }
+}
+
+message WriteFileHeader {
+  string path = 1;
+  uint32 mode = 2; // used for new files; existing files keep their mode. 0 = 0644
+  bool overwrite = 3; // if false and the file exists: ALREADY_EXISTS
+}
+
+message WriteFileResponse {
+  FileInfo info = 1;
+}
+
+message MakeDirRequest {
+  string path = 1;
+}
+
+message MakeDirResponse {}
+
+message RenameRequest {
+  string from = 1;
+  string to = 2;
+}
+
+message RenameResponse {}
+
+message RemoveRequest {
+  repeated string paths = 1;
+}
+
+message RemoveResponse {}
+
+message ChmodRequest {
+  string path = 1;
+  uint32 mode = 2;
+  bool recursive = 3;
+}
+
+message ChmodResponse {}
+
+// ---- exec ----
+
+message ExecRequest {
+  repeated string argv = 1;
+  string dir = 2;
+  repeated string env = 3; // extra KEY=VALUE pairs
+  bytes stdin = 4;
+  uint32 timeout_seconds = 5; // 0 = no timeout (until the call is cancelled)
+}
+
+message ExecResponse {
+  oneof payload {
+    bytes stdout = 1;
+    bytes stderr = 2;
+    int32 exit_code = 3;
+  }
+}
+
+// ---- docker ----
+
+message DockerRequest {
+  string method = 1;
+  string path = 2; // including query string, e.g. "/containers/json?all=1"
+  bytes body = 3;
+  string content_type = 4;
+}
+
+message DockerResponse {
+  int32 status = 1; // first message only
+  string content_type = 2; // first message only
+  bytes data = 3;
+}

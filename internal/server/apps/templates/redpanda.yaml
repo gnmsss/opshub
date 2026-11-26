@@ -1,0 +1,30 @@
+id: redpanda
+name: Redpanda
+category: 消息队列
+description: 零 JVM 与零 ZooKeeper 依赖的高性能 Kafka 兼容流式事件平台。
+website: https://redpanda.com
+web_port: ADMIN_PORT
+params:
+  - {key: KAFKA_PORT, label: Kafka 协议端口, type: port, default: "19092"}
+  - {key: ADMIN_PORT, label: Admin API 端口, type: port, default: "19644"}
+compose: |
+  services:
+    redpanda:
+      image: redpandadata/redpanda:v24.2.4
+      restart: unless-stopped
+      command:
+        - redpanda
+        - start
+        - --overprovisioned
+        - --smp=1
+        - --memory=512M
+        - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+        - --advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:${KAFKA_PORT}
+        - --admin-addr=0.0.0.0:9644
+      ports:
+        - "${KAFKA_PORT}:19092"
+        - "${ADMIN_PORT}:9644"
+      volumes:
+        - data:/var/lib/redpanda/data
+  volumes:
+    data:

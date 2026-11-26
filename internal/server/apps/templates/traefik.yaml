@@ -1,0 +1,24 @@
+id: traefik
+name: Traefik
+category: Web 服务
+description: 云原生边缘路由器与反向代理，原生支持服务发现与自动 TLS。
+website: https://traefik.io
+web_port: DASHBOARD_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 入口端口, type: port, default: "8082"}
+  - {key: DASHBOARD_PORT, label: 控制台端口, type: port, default: "8089"}
+compose: |
+  services:
+    traefik:
+      image: traefik:v3.1
+      restart: unless-stopped
+      command:
+        - "--api.dashboard=true"
+        - "--entrypoints.web.address=:80"
+      ports:
+        - "${HTTP_PORT}:80"
+        - "${DASHBOARD_PORT}:8080"
+      volumes:
+        - traefik_data:/etc/traefik
+  volumes:
+    traefik_data:

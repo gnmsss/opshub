@@ -1,0 +1,20 @@
+id: loki
+name: Grafana Loki
+category: 监控
+description: 轻量级水平可扩展日志聚合系统，专为 Grafana 生态设计。
+website: https://grafana.com/oss/loki/
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "3100"}
+compose: |
+  services:
+    loki:
+      image: grafana/loki:3.1.1
+      restart: unless-stopped
+      command: ["-config.file=/etc/loki/local-config.yaml"]
+      ports:
+        - "${HTTP_PORT}:3100"
+      volumes:
+        - data:/loki
+  volumes:
+    data:

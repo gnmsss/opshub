@@ -1,0 +1,21 @@
+id: jenkins
+name: Jenkins
+category: 开发工具
+description: 经典开源持续集成与持续交付（CI/CD）自动化服务器。
+website: https://www.jenkins.io
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: Web 端口, type: port, default: "8090"}
+  - {key: AGENT_PORT, label: Agent 通信端口, type: port, default: "50000"}
+compose: |
+  services:
+    jenkins:
+      image: jenkins/jenkins:lts-jdk17
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:8080"
+        - "${AGENT_PORT}:50000"
+      volumes:
+        - data:/var/jenkins_home
+  volumes:
+    data:

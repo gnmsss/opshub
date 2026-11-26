@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "path": "go-modules/github.com/dustin/go-humanize@v1.1.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "github.com/dustin/go-humanize",
+      "version": "v1.1.0",
+      "source_path": "LICENSE",
+      "sha256": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71",
+      "size": 1136,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/github.com/google/uuid@v1.6.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "github.com/google/uuid",
+      "version": "v1.6.0",
+      "source_path": "LICENSE",
+      "sha256": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d",
+      "size": 1480,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/github.com/mattn/go-isatty@v0.0.24/LICENSE",
+      "source": "go-module-zip",
+      "module": "github.com/mattn/go-isatty",
+      "version": "v0.0.24",
+      "source_path": "LICENSE",
+      "sha256": "08eab1118c80885fa1fa6a6dd7303f65a379fcb3733e063d20d1bbc2c76e6fa1",
+      "size": 1099,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/github.com/ncruces/go-strftime@v1.1.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "github.com/ncruces/go-strftime",
+      "version": "v1.1.0",
+      "source_path": "LICENSE",
+      "sha256": "38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883",
+      "size": 1068,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec/LICENSE",
+      "source": "go-module-zip",
+      "module": "github.com/remyoudompheng/bigfft",
+      "version": "v0.0.0-20230129092748-24d4a6f8daec",
+      "source_path": "LICENSE",
+      "sha256": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d",
+      "size": 1479,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/golang.org/x/crypto@v0.58.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "golang.org/x/crypto",
+      "version": "v0.58.0",
+      "source_path": "LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "size": 1453,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/golang.org/x/sys@v0.49.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "golang.org/x/sys",
+      "version": "v0.49.0",
+      "source_path": "LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "size": 1453,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/libc@v1.79.0/LICENSE",
+      "source": "go-module-zip",
+      "module": "modernc.org/libc",
+      "version": "v1.79.0",
+      "source_path": "LICENSE",
+      "sha256": "95ff867eb55a56935fa7492406cfa953fb7c13ca73f4c0a86ae05756b4605600",
+      "size": 1482,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/libc@v1.79.0/LICENSE-3RD-PARTY.md",
+      "source": "go-module-zip",
+      "module": "modernc.org/libc",
+      "version": "v1.79.0",
+      "source_path": "LICENSE-3RD-PARTY.md",
+      "sha256": "f597097efe3d97021f89170746bd3a0fb9a8b6fb26b82043ed68a4e0283bee6c",
+      "size": 10505,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/mathutil@v1.7.1/LICENSE",
+      "source": "go-module-zip",
+      "module": "modernc.org/mathutil",
+      "version": "v1.7.1",
+      "source_path": "LICENSE",
+      "sha256": "bfa9bf72a72ca009fd62a8f84fca3dca67e51d93af96352723646599898b6cf5",
+      "size": 1486,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/memory@v1.12.1/LICENSE",
+      "source": "go-module-zip",
+      "module": "modernc.org/memory",
+      "version": "v1.12.1",
+      "source_path": "LICENSE",
+      "sha256": "59895e669f48f168b6b858358f6005779cdf40a265f7828813061b56af67b496",
+      "size": 1484,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/memory@v1.12.1/LICENSE-GO",
+      "source": "go-module-zip",
+      "module": "modernc.org/memory",
+      "version": "v1.12.1",
+      "source_path": "LICENSE-GO",
+      "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+      "size": 1479,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/memory@v1.12.1/LICENSE-MMAP-GO",
+      "source": "go-module-zip",
+      "module": "modernc.org/memory",
+      "version": "v1.12.1",
+      "source_path": "LICENSE-MMAP-GO",
+      "sha256": "c2eba69f20d05414538c3a5df7694dde392e065ff70882e1625e90f5d6659fff",
+      "size": 1518,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/sqlite@v1.61.1/LICENSE",
+      "source": "go-module-zip",
+      "module": "modernc.org/sqlite",
+      "version": "v1.61.1",
+      "source_path": "LICENSE",
+      "sha256": "c6fe05491a60ae13bcd223088d2705e36dede24e5587226231d2459ada5c4822",
+      "size": 1489,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-modules/modernc.org/sqlite@v1.61.1/LICENSE-SQLITE",
+      "source": "go-module-zip",
+      "module": "modernc.org/sqlite",
+      "version": "v1.61.1",
+      "source_path": "LICENSE-SQLITE",
+      "sha256": "8438c9c89b849131ead81d5435cb97fcf052df5b0b286dda8a2d4c29e6cb3fd0",
+      "size": 1506,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-toolchain/go1.26.5/LICENSE",
+      "source": "go-official-tar",
+      "module": "go",
+      "version": "1.26.5",
+      "source_path": "go/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "size": 1453,
+      "status": "preserved_license"
+    },
+    {
+      "path": "go-toolchain/go1.26.5/PATENTS",
+      "source": "go-official-tar",
+      "module": "go",
+      "version": "1.26.5",
+      "source_path": "go/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "size": 1303,
+      "status": "preserved_license"
+    },
+    {
+      "path": "npm/react-dom@19.3.1/LICENSE",
+      "source": "npm-tarball",
+      "module": "react-dom",
+      "version": "19.3.1",
+      "source_path": "package/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+      "size": 1088,
+      "status": "preserved_license"
+    },
+    {
+      "path": "npm/react@19.3.1/LICENSE",
+      "source": "npm-tarball",
+      "module": "react",
+      "version": "19.3.1",
+      "source_path": "package/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+      "size": 1088,
+      "status": "preserved_license"
+    },
+    {
+      "path": "npm/scheduler@0.28.0/LICENSE",
+      "source": "npm-tarball",
+      "module": "scheduler",
+      "version": "0.28.0",
+      "source_path": "package/LICENSE",
+      "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93",
+      "size": 1088,
+      "status": "preserved_license"
+    }
+  ]
+}

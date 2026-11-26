@@ -1,0 +1,1 @@
+export function sshCapability(input?: { mode?: unknown; revision?: unknown; confirmed?: boolean; draft?: boolean; uncertain?: boolean }): {configuration:string;verification:string;operations:string;evidence:string}

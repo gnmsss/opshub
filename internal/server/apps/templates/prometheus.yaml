@@ -1,0 +1,24 @@
+id: prometheus
+name: Prometheus
+category: 监控
+description: 云原生时序指标监控与告警引擎，支持 PromQL 查询与多维采集。
+website: https://prometheus.io
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: Web 端口, type: port, default: "9090"}
+  - {key: RETENTION_TIME, label: 数据保留时长, type: string, default: 15d}
+compose: |
+  services:
+    prometheus:
+      image: prom/prometheus:v2.54.1
+      restart: unless-stopped
+      command:
+        - "--config.file=/etc/prometheus/prometheus.yml"
+        - "--storage.tsdb.path=/prometheus"
+        - "--storage.tsdb.retention.time=${RETENTION_TIME}"
+      ports:
+        - "${HTTP_PORT}:9090"
+      volumes:
+        - data:/prometheus
+  volumes:
+    data:

@@ -1,0 +1,23 @@
+id: meilisearch
+name: Meilisearch
+category: 数据库
+description: 毫秒级全文检索引擎，支持拼写容错、分面过滤与中文分词。
+website: https://www.meilisearch.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "7700"}
+  - {key: MEILI_MASTER_KEY, label: Master Key, type: password, default: random}
+compose: |
+  services:
+    meilisearch:
+      image: getmeili/meilisearch:v1.10
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:7700"
+      environment:
+        MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+        MEILI_ENV: production
+      volumes:
+        - data:/meili_data
+  volumes:
+    data:

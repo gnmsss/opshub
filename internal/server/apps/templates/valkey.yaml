@@ -1,0 +1,20 @@
+id: valkey
+name: Valkey
+category: 数据库
+description: Linux 基金会主导的高性能开源键值内存数据库，兼容 Redis 协议。
+website: https://valkey.io
+params:
+  - {key: VALKEY_PORT, label: 端口, type: port, default: "6380"}
+  - {key: VALKEY_PASSWORD, label: 访问密码, type: password, default: random}
+compose: |
+  services:
+    valkey:
+      image: valkey/valkey:8-alpine
+      restart: unless-stopped
+      command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--appendonly", "yes"]
+      ports:
+        - "${VALKEY_PORT}:6379"
+      volumes:
+        - data:/data
+  volumes:
+    data:

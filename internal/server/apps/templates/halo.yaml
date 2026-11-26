@@ -1,0 +1,22 @@
+id: halo
+name: Halo
+category: 建站
+description: 强大易用的开源建站工具，支持主题插件生态与 Markdown 写作。
+website: https://www.halo.run
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "8094"}
+  - {key: EXTERNAL_URL, label: 外部访问地址, type: string, default: "http://localhost:8094"}
+compose: |
+  services:
+    halo:
+      image: halohub/halo:2.19
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:8090"
+      command:
+        - "--halo.external-url=${EXTERNAL_URL}"
+      volumes:
+        - data:/root/.halo2
+  volumes:
+    data:

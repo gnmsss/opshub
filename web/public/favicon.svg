@@ -1,0 +1,12 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="opshub-grad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="url(#opshub-grad)"/>
+  <path d="M20 7.5L30.5 13.6V26.4L20 32.5L9.5 26.4V13.6L20 7.5Z" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M20 13.5V20M20 20L25.6 23.3M20 20L14.4 23.3" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="20" cy="20" r="3.4" fill="#FFFFFF"/>
+</svg>

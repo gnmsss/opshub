@@ -1,0 +1,20 @@
+OpsHub Community Edition
+Copyright (c) 2026 OpsHub Contributors (https://github.com/gnmsss/opshub)
+
+This product includes software developed by OpsHub (https://github.com/gnmsss/opshub),
+licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+
+Pursuant to Sections 4, 5, 7(b), 7(e), and 13 of the GNU AGPL v3.0:
+1. You must preserve this NOTICE file, the LICENSE file, and all original copyright
+   and legal attribution notices in any copies or derivative works.
+2. Any modified or derivative work—including modified versions operated over a
+   network as a hosted/SaaS service—must be distributed and made available in
+   complete corresponding source form under the GNU AGPL v3.0. Closed-source
+   redistribution or closed-source modified network services are strictly prohibited.
+3. Any open-source derivative work or fork must clearly indicate modifications and
+   prominently attribute its origin to OpsHub Community Edition
+   (https://github.com/gnmsss/opshub) in its README, license/legal notices, and UI
+   "About" / copyright notice where applicable.
+4. No trademark rights are granted. The "OpsHub" name, logos, and official brand
+   assets may not be used to endorse or brand modified redistributions or third-party
+   hosted services without prior written permission.

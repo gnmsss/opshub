@@ -1,0 +1,24 @@
+id: grafana
+name: Grafana
+category: 监控
+description: 领先的指标与日志可视化仪表盘平台，支持 Prometheus、Loki 与数据库数据源。
+website: https://grafana.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: Web 端口, type: port, default: "3002"}
+  - {key: ADMIN_USER, label: 管理员用户名, type: string, default: admin}
+  - {key: ADMIN_PASSWORD, label: 管理员密码, type: password, default: random}
+compose: |
+  services:
+    grafana:
+      image: grafana/grafana-oss:11.2.0
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:3000"
+      environment:
+        GF_SECURITY_ADMIN_USER: ${ADMIN_USER}
+        GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      volumes:
+        - data:/var/lib/grafana
+  volumes:
+    data:

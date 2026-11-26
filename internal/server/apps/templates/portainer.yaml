@@ -1,0 +1,19 @@
+id: portainer
+name: Portainer CE
+category: 容器与运维
+description: 经典开源 Docker 容器与堆栈可视化管理界面。
+website: https://www.portainer.io
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "9001"}
+compose: |
+  services:
+    portainer:
+      image: portainer/portainer-ce:2.21.2-alpine
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:9000"
+      volumes:
+        - data:/data
+  volumes:
+    data:

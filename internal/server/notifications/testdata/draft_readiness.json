@@ -1,0 +1,310 @@
+[
+  {
+    "name": "smtp-synthetic",
+    "provider": "smtp",
+    "config": {
+      "host": "smtp.example.invalid",
+      "port": 465,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "aliyun_sms-synthetic",
+    "provider": "aliyun_sms",
+    "config": {
+      "access_key_id": "SynthAliyun123",
+      "access_key_secret": "SYNTH-ALIAS",
+      "sign_name": "合成示例",
+      "template_code": "SMS_SYNTHETIC",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": {
+        "event": "SYNTH-TEST"
+      }
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "tencent_sms-synthetic",
+    "provider": "tencent_sms",
+    "config": {
+      "secret_id": "SynthTencent123",
+      "secret_key": "SYNTH-KEY",
+      "sign_name": "合成示例",
+      "sdk_app_id": "123",
+      "template_id": "123",
+      "region": "ap-guangzhou",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": [
+        "SYNTH-TEST"
+      ]
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "wecom-synthetic",
+    "provider": "wecom",
+    "config": {
+      "webhook_key": "SYNTH_Webhook_Key"
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "feishu-synthetic",
+    "provider": "feishu",
+    "config": {
+      "webhook_token": "SYNTH_Webhook_Token",
+      "signing_secret": "SYNTH-SECRET"
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "dingtalk-synthetic",
+    "provider": "dingtalk",
+    "config": {
+      "access_token": "SYNTH_Access_Token",
+      "signing_secret": "SYNTH-SECRET"
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "telegram-synthetic",
+    "provider": "telegram",
+    "config": {
+      "bot_token": "123:SYNTH_Bot_Token",
+      "chat_id": "-4503599627370495"
+    },
+    "reason": "syntax_only"
+  },
+  {
+    "name": "smtp-starttls-saved-but-unsupported",
+    "provider": "smtp",
+    "config": {
+      "host": "smtp.example.invalid",
+      "port": 587,
+      "tls_mode": "starttls",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "smtp_transport"
+  },
+  {
+    "name": "smtp-port-mismatch",
+    "provider": "smtp",
+    "config": {
+      "host": "smtp.example.invalid",
+      "port": 2525,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "smtp_transport"
+  },
+  {
+    "name": "smtp-ip-saved-but-unsupported",
+    "provider": "smtp",
+    "config": {
+      "host": "127.0.0.1",
+      "port": 465,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "smtp_host"
+  },
+  {
+    "name": "smtp-uppercase-dns",
+    "provider": "smtp",
+    "config": {
+      "host": "SMTP.example.invalid",
+      "port": 465,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "smtp_host"
+  },
+  {
+    "name": "smtp-mailbox-length",
+    "provider": "smtp",
+    "config": {
+      "host": "smtp.example.invalid",
+      "port": 465,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "SYNTH-only-secret",
+      "from": "source@example.invalid",
+      "to": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@ex.invalid"
+      ]
+    },
+    "reason": "smtp_mailboxes"
+  },
+  {
+    "name": "smtp-auth-command-size",
+    "provider": "smtp",
+    "config": {
+      "host": "smtp.example.invalid",
+      "port": 465,
+      "tls_mode": "implicit",
+      "username": "SYNTH-user",
+      "password": "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+      "from": "source@example.invalid",
+      "to": [
+        "target@example.invalid"
+      ]
+    },
+    "reason": "smtp_auth_size"
+  },
+  {
+    "name": "aliyun-id-syntax",
+    "provider": "aliyun_sms",
+    "config": {
+      "access_key_id": "SYNTH-invalid.id",
+      "access_key_secret": "SYNTH-ALIAS",
+      "sign_name": "合成示例",
+      "template_code": "SMS_SYNTHETIC",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": {
+        "event": "SYNTH-TEST"
+      }
+    },
+    "reason": "sms_key_id"
+  },
+  {
+    "name": "tencent-id-syntax",
+    "provider": "tencent_sms",
+    "config": {
+      "secret_id": "SYNTH-invalid.id",
+      "secret_key": "SYNTH-KEY",
+      "sign_name": "合成示例",
+      "sdk_app_id": "123",
+      "template_id": "123",
+      "region": "ap-guangzhou",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": [
+        "SYNTH-TEST"
+      ]
+    },
+    "reason": "sms_key_id"
+  },
+  {
+    "name": "telegram-chat-outside-range",
+    "provider": "telegram",
+    "config": {
+      "bot_token": "123:SYNTH_Bot_Token",
+      "chat_id": "4503599627370496"
+    },
+    "reason": "telegram_chat_range"
+  },
+  {
+    "name": "telegram-negative-outside-range",
+    "provider": "telegram",
+    "config": {
+      "bot_token": "123:SYNTH_Bot_Token",
+      "chat_id": "-4503599627370496"
+    },
+    "reason": "telegram_chat_range"
+  },
+  {
+    "name": "wecom-full-url",
+    "provider": "wecom",
+    "config": {
+      "webhook_key": "https://example.invalid/SYNTH"
+    },
+    "reason": "draft_fields"
+  },
+  {
+    "name": "feishu-signing-required",
+    "provider": "feishu",
+    "config": {
+      "webhook_token": "SYNTH_Webhook_Token",
+      "signing_secret": ""
+    },
+    "reason": "draft_fields"
+  },
+  {
+    "name": "dingtalk-signing-required",
+    "provider": "dingtalk",
+    "config": {
+      "access_token": "SYNTH_Access_Token",
+      "signing_secret": ""
+    },
+    "reason": "draft_fields"
+  },
+  {
+    "name": "tencent-synthetic-region-invalid",
+    "provider": "tencent_sms",
+    "config": {
+      "secret_id": "SynthTencent123",
+      "secret_key": "SYNTH-KEY",
+      "sign_name": "合成示例",
+      "sdk_app_id": "123",
+      "template_id": "123",
+      "region": "ap-synthetic",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": [
+        "SYNTH-TEST"
+      ]
+    },
+    "reason": "draft_fields"
+  },
+  {
+    "name": "sms-go-canonical-escape-size",
+    "provider": "aliyun_sms",
+    "config": {
+      "access_key_id": "SynthAliyun123",
+      "access_key_secret": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+      "sign_name": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+      "template_code": "SMS_SYNTHETIC",
+      "phone_numbers": [
+        "13800000000"
+      ],
+      "template_params": {
+        "p0": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p1": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p2": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p3": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p4": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p5": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p6": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p7": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p8": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+        "p9": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&"
+      }
+    },
+    "reason": "draft_fields"
+  }
+]

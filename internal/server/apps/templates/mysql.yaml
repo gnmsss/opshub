@@ -1,0 +1,21 @@
+id: mysql
+name: MySQL
+category: 数据库
+description: 最流行的开源关系型数据库（8.4 LTS）。
+website: https://www.mysql.com
+params:
+  - {key: MYSQL_PORT, label: 端口, type: port, default: "3306"}
+  - {key: MYSQL_ROOT_PASSWORD, label: root 密码, type: password, default: random}
+compose: |
+  services:
+    mysql:
+      image: mysql:8.4
+      restart: unless-stopped
+      ports:
+        - "${MYSQL_PORT}:3306"
+      environment:
+        MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      volumes:
+        - data:/var/lib/mysql
+  volumes:
+    data:

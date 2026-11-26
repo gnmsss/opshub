@@ -1,0 +1,27 @@
+id: minio
+name: MinIO
+category: 存储
+description: 兼容 S3 协议的对象存储，可作为备份目标。
+website: https://min.io
+web_port: CONSOLE_PORT
+params:
+  - {key: API_PORT, label: S3 API 端口, type: port, default: "9000"}
+  - {key: CONSOLE_PORT, label: 控制台端口, type: port, default: "9001"}
+  - {key: MINIO_USER, label: 管理员用户名, type: string, default: minioadmin}
+  - {key: MINIO_PASSWORD, label: 管理员密码（至少 8 位）, type: password, default: random}
+compose: |
+  services:
+    minio:
+      image: cgr.dev/chainguard/minio:latest
+      restart: unless-stopped
+      command: ["server", "/data", "--console-address", ":9001"]
+      ports:
+        - "${API_PORT}:9000"
+        - "${CONSOLE_PORT}:9001"
+      environment:
+        MINIO_ROOT_USER: ${MINIO_USER}
+        MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+      volumes:
+        - data:/data
+  volumes:
+    data:

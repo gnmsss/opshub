@@ -1,0 +1,26 @@
+id: clickhouse
+name: ClickHouse
+category: 数据库
+description: 高性能列式联机分析处理（OLAP）数据库，适用于日志与实时指标分析。
+website: https://clickhouse.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 接口端口, type: port, default: "8123"}
+  - {key: NATIVE_PORT, label: Native 协议端口, type: port, default: "9000"}
+  - {key: CLICKHOUSE_USER, label: 管理员用户名, type: string, default: admin}
+  - {key: CLICKHOUSE_PASSWORD, label: 管理员密码, type: password, default: random}
+compose: |
+  services:
+    clickhouse:
+      image: clickhouse/clickhouse-server:24-alpine
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:8123"
+        - "${NATIVE_PORT}:9000"
+      environment:
+        CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+        CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      volumes:
+        - data:/var/lib/clickhouse
+  volumes:
+    data:

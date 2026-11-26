@@ -1,0 +1,23 @@
+id: caddy
+name: Caddy
+category: Web 服务
+description: 自动签发与续期 HTTPS 证书的现代化 Web 服务器与反向代理。
+website: https://caddyserver.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "8081"}
+  - {key: HTTPS_PORT, label: HTTPS 端口, type: port, default: "8443"}
+compose: |
+  services:
+    caddy:
+      image: caddy:2-alpine
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:80"
+        - "${HTTPS_PORT}:443"
+      volumes:
+        - caddy_data:/data
+        - caddy_config:/config
+  volumes:
+    caddy_data:
+    caddy_config:

@@ -1,0 +1,24 @@
+id: ghost
+name: Ghost
+category: 建站
+description: 面向现代创作者与技术团队的高性能内容发布与博客平台。
+website: https://ghost.org
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "2368"}
+  - {key: SITE_URL, label: 站点 URL, type: string, default: "http://localhost:2368"}
+compose: |
+  services:
+    ghost:
+      image: ghost:5-alpine
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:2368"
+      environment:
+        url: ${SITE_URL}
+        database__client: sqlite3
+        database__connection__filename: /var/lib/ghost/content/data/ghost.db
+      volumes:
+        - content:/var/lib/ghost/content
+  volumes:
+    content:

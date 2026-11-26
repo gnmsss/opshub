@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package opshub.agent.v1;
+
+option go_package = "opshub/gen/opshub/agent/v1;agentv1";
+
+// AgentService is served by opshub-server. Agents always dial the server
+// (never the other way around), so managed hosts need no inbound ports.
+service AgentService {
+  // Register exchanges a one-time enrollment token for long-lived agent
+  // credentials (agent_id + secret).
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+
+  // Connect opens the long-lived bidirectional channel. The agent
+  // authenticates with gRPC metadata "x-agent-id" and "x-agent-secret".
+  // The first message sent by the agent must be Hello.
+  rpc Connect(stream ConnectRequest) returns (stream ConnectResponse);
+
+  // Tunnel is a raw byte pipe opened by the agent right after Connect is
+  // established (same credentials). The agent serves AgentControlService over
+  // it, so the server can call into the agent although the agent dialed out.
+  rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse);
+
+  // RotateCertificate lets an authenticated agent submit a fresh Ed25519
+  // PKCS#10 CSR and receive a newly signed client certificate.
+  rpc RotateCertificate(RotateCertificateRequest) returns (RotateCertificateResponse);
+}
+
+message TunnelRequest {
+  bytes data = 1;
+}
+
+message TunnelResponse {
+  bytes data = 1;
+}
+
+message HostInfo {
+  string hostname = 1;
+  string os = 2; // e.g. "linux"
+  string platform = 3; // e.g. "ubuntu"
+  string platform_version = 4; // e.g. "24.04"
+  string kernel_version = 5;
+  string arch = 6; // e.g. "amd64"
+  uint32 cpu_cores = 7;
+  uint64 mem_total = 8; // bytes
+  repeated string ip_addrs = 9;
+  string agent_version = 10;
+  int64 boot_time = 11; // unix seconds
+  repeated string capabilities = 12;
+}
+
+message Metrics {
+  double cpu_percent = 1;
+  uint64 mem_used = 2; // bytes
+  uint64 mem_total = 3; // bytes
+  uint64 disk_used = 4; // bytes, root filesystem
+  uint64 disk_total = 5; // bytes, root filesystem
+  double load1 = 6;
+  double load5 = 7;
+  double load15 = 8;
+  uint64 uptime = 9; // seconds
+  uint64 net_rx_bytes = 10; // cumulative
+  uint64 net_tx_bytes = 11; // cumulative
+  // valid / unavailable; missing or unrecognized status is unknown to the server.
+  string cpu_status = 12;
+  string memory_status = 13;
+  string disk_status = 14;
+  // Agent-calculated rates from stable per-interface monotonic samples.
+  string network_status = 15;
+  double net_rx_rate = 16;
+  double net_tx_rate = 17;
+  // Physical mounted partitions with inode and block IO rates.
+  repeated DiskPartitionMetrics disk_mounts = 18;
+}
+
+message DiskPartitionMetrics {
+  string mount_point = 1;
+  string device = 2;
+  string fs_type = 3;
+  uint64 total_bytes = 4;
+  uint64 used_bytes = 5;
+  uint64 inodes_total = 6;
+  uint64 inodes_used = 7;
+  double read_bytes_rate = 8;
+  double write_bytes_rate = 9;
+  double read_iops = 10;
+  double write_iops = 11;
+}
+
+message RegisterRequest {
+  string token = 1;
+  HostInfo host = 2;
+  bytes csr_pem = 3; // Ed25519 PKCS#10 CSR generated locally on the host
+}
+
+message RegisterResponse {
+  string agent_id = 1;
+  string secret = 2;
+  bytes ca_cert_pem = 3;
+  bytes client_cert_pem = 4;
+  int64 cert_not_after = 5;
+  string cert_fingerprint = 6; // Lowercase hex SHA-256 of leaf DER
+}
+
+message RotateCertificateRequest {
+  bytes csr_pem = 1;
+  string current_fingerprint = 2;
+}
+
+message RotateCertificateResponse {
+  bytes ca_cert_pem = 1;
+  bytes client_cert_pem = 2;
+  int64 cert_not_after = 3;
+  string cert_fingerprint = 4;
+}
+
+// ConnectRequest is a message from agent to server.
+message ConnectRequest {
+  oneof payload {
+    Hello hello = 1;
+    Heartbeat heartbeat = 2;
+  }
+}
+
+// ConnectResponse is a message from server to agent.
+message ConnectResponse {
+  oneof payload {
+    Welcome welcome = 1;
+    RotateCertNotice rotate_cert = 2;
+  }
+}
+
+message RotateCertNotice {
+  string reason = 1;
+  int64 deadline_unix = 2;
+}
+
+message Hello {
+  HostInfo host = 1;
+}
+
+message Heartbeat {
+  Metrics metrics = 1;
+  int64 timestamp = 2; // unix milliseconds
+}
+
+message Welcome {
+  string server_id = 1;
+  uint32 heartbeat_interval_seconds = 2;
+}

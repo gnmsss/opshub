@@ -1,0 +1,22 @@
+id: n8n
+name: n8n
+category: 自动化与 AI
+description: 可视化工作流编排与 AI Agent 自动化平台，支持数百种服务集成。
+website: https://n8n.io
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: Web 端口, type: port, default: "5678"}
+  - {key: ENCRYPTION_KEY, label: 凭据加密密钥, type: password, default: random}
+compose: |
+  services:
+    n8n:
+      image: n8nio/n8n:1.62.5
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:5678"
+      environment:
+        N8N_ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      volumes:
+        - data:/home/node/.n8n
+  volumes:
+    data:

@@ -1,0 +1,24 @@
+id: woodpecker
+name: Woodpecker CI
+category: 开发工具
+description: 轻量级容器原生 CI 引擎，可与 Gitea、GitHub 与 GitLab 快速集成。
+website: https://woodpecker-ci.org
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: Web 端口, type: port, default: "8091"}
+  - {key: WOODPECKER_HOST, label: 访问地址, type: string, default: "http://localhost:8091"}
+  - {key: WOODPECKER_AGENT_SECRET, label: Agent 密钥, type: password, default: random}
+compose: |
+  services:
+    woodpecker-server:
+      image: woodpeckerci/woodpecker-server:v2.7
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:8000"
+      environment:
+        WOODPECKER_HOST: ${WOODPECKER_HOST}
+        WOODPECKER_AGENT_SECRET: ${WOODPECKER_AGENT_SECRET}
+      volumes:
+        - data:/var/lib/woodpecker
+  volumes:
+    data:

@@ -1,0 +1,21 @@
+id: postgres
+name: PostgreSQL
+category: 数据库
+description: 功能强大的开源对象关系型数据库。
+website: https://www.postgresql.org
+params:
+  - {key: PG_PORT, label: 端口, type: port, default: "5432"}
+  - {key: PG_PASSWORD, label: postgres 用户密码, type: password, default: random}
+compose: |
+  services:
+    postgres:
+      image: postgres:17-alpine
+      restart: unless-stopped
+      ports:
+        - "${PG_PORT}:5432"
+      environment:
+        POSTGRES_PASSWORD: ${PG_PASSWORD}
+      volumes:
+        - data:/var/lib/postgresql/data
+  volumes:
+    data:

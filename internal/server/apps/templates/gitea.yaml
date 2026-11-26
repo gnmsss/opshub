@@ -1,0 +1,24 @@
+id: gitea
+name: Gitea
+category: 开发工具
+description: 轻量的自托管 Git 服务，包含代码托管、工单与 CI。
+website: https://about.gitea.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "3000"}
+  - {key: SSH_PORT, label: SSH 端口, type: port, default: "2222"}
+compose: |
+  services:
+    gitea:
+      image: gitea/gitea:latest
+      restart: unless-stopped
+      environment:
+        USER_UID: "1000"
+        USER_GID: "1000"
+      ports:
+        - "${HTTP_PORT}:3000"
+        - "${SSH_PORT}:22"
+      volumes:
+        - data:/data
+  volumes:
+    data:

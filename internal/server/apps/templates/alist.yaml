@@ -1,0 +1,19 @@
+id: alist
+name: AList
+category: 存储与协作
+description: 支持多存储源（本地、S3、WebDAV 等）的统一文件列表与在线预览服务。
+website: https://alist.nn.ci
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "5244"}
+compose: |
+  services:
+    alist:
+      image: xhofe/alist:v3.38.0
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:5244"
+      volumes:
+        - data:/opt/alist/data
+  volumes:
+    data:

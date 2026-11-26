@@ -1,0 +1,21 @@
+id: registry
+name: Docker Registry
+category: 容器与运维
+description: 官方轻量级私有 OCI/Docker 镜像仓库，适合内网镜像分发与托管。
+website: https://distribution.github.io/distribution/
+web_port: REGISTRY_PORT
+params:
+  - {key: REGISTRY_PORT, label: 仓库端口, type: port, default: "5000"}
+compose: |
+  services:
+    registry:
+      image: registry:2.8.3
+      restart: unless-stopped
+      ports:
+        - "${REGISTRY_PORT}:5000"
+      environment:
+        REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      volumes:
+        - data:/var/lib/registry
+  volumes:
+    data:

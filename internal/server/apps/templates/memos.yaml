@@ -1,0 +1,19 @@
+id: memos
+name: Memos
+category: 安全与效率
+description: 隐私优先的开源轻量级知识卡片与碎片笔记系统。
+website: https://www.usememos.com
+web_port: HTTP_PORT
+params:
+  - {key: HTTP_PORT, label: HTTP 端口, type: port, default: "5230"}
+compose: |
+  services:
+    memos:
+      image: neosmemo/memos:0.22.5
+      restart: unless-stopped
+      ports:
+        - "${HTTP_PORT}:5230"
+      volumes:
+        - data:/var/opt/memos
+  volumes:
+    data:

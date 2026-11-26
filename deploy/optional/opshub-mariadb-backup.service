@@ -1,0 +1,36 @@
+[Unit]
+Description=OpsHub manual local MariaDB backup
+
+[Service]
+Type=oneshot
+User=opshub-mariadb-backup
+Group=opshub-mariadb-backup
+ExecStart=/usr/local/bin/opshub-agent backup-mariadb
+LoadCredentialEncrypted=mariadb_password:/etc/opshub-mariadb-backup/mariadb_password.cred
+WorkingDirectory=/
+UMask=0077
+StandardInput=null
+StandardOutput=journal
+StandardError=null
+LimitCORE=0
+CoredumpFilter=0x0
+Restart=no
+TimeoutStartSec=12min
+TimeoutStopSec=10s
+KillMode=control-group
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET
+SocketBindDeny=any
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+ReadWritePaths=/var/lib/opshub-mariadb-backup
