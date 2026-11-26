@@ -118,7 +118,14 @@ export function CapabilitiesProvider({ children }: { children: ReactNode }) {
   // Globally intercept standardized CTO error envelope codes
   useEffect(() => {
     return subscribeApiError((err: ApiError) => {
-      if (err.code === 'APPROVAL_REQUIRED') return
+      if (
+        err.code === 'APPROVAL_REQUIRED' ||
+        err.code === 'SETUP_REQUIRED' ||
+        err.code === 'SYSTEM_UPGRADING' ||
+        err.code === 'UPGRADE_PUBKEY_MISMATCH'
+      ) {
+        return
+      }
       if (isQuotaExceededError(err)) {
         const reason: QuotaReason = err.resource === 'admin_seats' ? 'seats' : 'hosts'
         setQuotaModal({

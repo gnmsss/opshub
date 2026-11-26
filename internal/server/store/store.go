@@ -353,6 +353,34 @@ const (
 	pgServerQuotaLockKey       int64 = 746192837463
 )
 
+// CoreMigrationMeta reserves optional reversible downgrade metadata for future
+// v44+ minor-version CE Core migrations. Automatic rollback on upgrade failure
+// ALWAYS restores the verified pre-upgrade consistent snapshot rather than running DownSQL.
+type CoreMigrationMeta struct {
+	Version    int
+	Name       string
+	DownSQL    string
+	Reversible bool
+}
+
+// coreMigrationMeta holds optional reversible metadata for v44+ migrations.
+var coreMigrationMeta = map[int]CoreMigrationMeta{}
+
+// CoreMigrationMetadata returns optional reversible metadata for a migration version, if any.
+func CoreMigrationMetadata(version int) (CoreMigrationMeta, bool) {
+	m, ok := coreMigrationMeta[version]
+	return m, ok
+}
+
+// SchemaVersion returns the highest applied CE Core schema_version.
+func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
+	var v int
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_version`).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, nil
+}
+
 // testBeforeMigrationHook is an unexported test-only hook (always nil in
 // production) invoked immediately before executing migration version (1-based)
 // while holding the migration lock, allowing deterministic concurrency tests.

@@ -94,8 +94,12 @@ func TestPublicBootstrapAndCapabilitiesSchema(t *testing.T) {
 	if err := json.Unmarshal(bootRec.Body.Bytes(), &bootMap); err != nil {
 		t.Fatalf("unmarshal bootstrap: %v", err)
 	}
-	if len(bootMap) != 4 || bootMap["brand_name"] != "OpsHub" || bootMap["edition"] != "ce" || bootMap["default_theme"] != "dark" {
+	if len(bootMap) != 6 || bootMap["brand_name"] != "OpsHub" || bootMap["edition"] != "ce" || bootMap["default_theme"] != "dark" || bootMap["setup_required"] != false {
 		t.Fatalf("unexpected bootstrap payload: %+v", bootMap)
+	}
+	drivers, ok := bootMap["supported_db_drivers"].([]any)
+	if !ok || len(drivers) != 2 || drivers[0] != "sqlite" || drivers[1] != "postgres" {
+		t.Fatalf("unexpected supported_db_drivers: %+v", bootMap["supported_db_drivers"])
 	}
 	if _, leak := bootMap["quotas"]; leak {
 		t.Fatalf("bootstrap leaked quotas")

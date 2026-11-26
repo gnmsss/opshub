@@ -33,9 +33,10 @@ type Manager struct {
 	log   *slog.Logger
 	bus   *eventbus.Bus
 
-	mu      sync.Mutex
-	running map[int64]bool // job IDs currently running
-	dialer  extension.AgentControlDialer
+	mu          sync.Mutex
+	running     map[int64]bool // job IDs currently running
+	dialer      extension.AgentControlDialer
+	loopDrainer extension.LoopDrainer
 }
 
 func NewManager(st *store.Store, h *hub.Hub, box *secret.Box, log *slog.Logger) *Manager {
@@ -832,6 +833,22 @@ func (m *Manager) RunJob(ctx context.Context, j *store.BackupJob) (*store.Backup
 	return rec, nil
 }
 
+// PauseAndDrain pauses scheduled backup ticks and waits for any in-flight tick to finish.
+func (m *Manager) PauseAndDrain(ctx context.Context) error {
+	if m == nil {
+		return nil
+	}
+	return m.loopDrainer.PauseAndDrain(ctx)
+}
+
+// Resume resumes scheduled backup ticks after maintenance mode ends.
+func (m *Manager) Resume() {
+	if m == nil {
+		return
+	}
+	m.loopDrainer.Resume()
+}
+
 // Loop runs due jobs every 30 seconds.
 func (m *Manager) Loop(ctx context.Context) {
 	_ = m.store.FailStaleRunning(ctx)
@@ -842,7 +859,9 @@ func (m *Manager) Loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			m.tick(ctx)
+			m.loopDrainer.RunTick(func() {
+				m.tick(ctx)
+			})
 		}
 	}
 }

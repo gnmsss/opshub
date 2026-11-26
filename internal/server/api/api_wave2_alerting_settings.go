@@ -98,6 +98,28 @@ func (a *API) StartAlertingLoop(ctx context.Context, interval time.Duration) {
 	w2.alertEval.Run(ctx, interval)
 }
 
+// PauseAndDrainAlerting pauses the background alert evaluator and drains any in-flight tick.
+func (a *API) PauseAndDrainAlerting(ctx context.Context) error {
+	a.wave2dMu.Lock()
+	w2 := a.wave2d
+	a.wave2dMu.Unlock()
+	if w2 == nil || w2.alertEval == nil {
+		return nil
+	}
+	return w2.alertEval.PauseAndDrain(ctx)
+}
+
+// ResumeAlerting resumes the background alert evaluator after maintenance mode ends.
+func (a *API) ResumeAlerting() {
+	a.wave2dMu.Lock()
+	w2 := a.wave2d
+	a.wave2dMu.Unlock()
+	if w2 == nil || w2.alertEval == nil {
+		return
+	}
+	w2.alertEval.Resume()
+}
+
 func (a *API) activeAlertSummary(ctx context.Context) telemetrydomain.AlertOverview {
 	w2 := a.ensureWave2D()
 	if w2 == nil || w2.alertSvc == nil {

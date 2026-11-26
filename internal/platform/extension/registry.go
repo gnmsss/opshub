@@ -1,5 +1,5 @@
 // Package extension defines the clean Registry v2 composition hooks allowing CE Core
-// to run standalone while enabling optional private EE modules (`//go:build ee`) to
+// to run standalone while enabling optional external extensions to
 // register routes, governance gates, decorator hooks, migrations, and HA providers.
 package extension
 
@@ -81,6 +81,11 @@ type Registry struct {
 	hasClusterEventBus      bool
 	loginRateLimiter        LoginRateLimiter
 	hasLoginRateLimiter     bool
+	upgradePolicy           UpgradePolicyProvider
+	hasUpgradePolicy        bool
+	clusterUpgradeCoord     ClusterUpgradeCoordinator
+	hasClusterUpgradeCoord  bool
+	maintenanceDrainers     []NamedMaintenanceDrainer
 	extraNavItems           []NavItem
 	routes                  []RouteRegistrar
 	eeRoutes                []EERoute
@@ -185,6 +190,15 @@ func (r *Registry) Register(ctx context.Context, ext Extension) error {
 		r.loginRateLimiter = staging.loginRateLimiter
 		r.hasLoginRateLimiter = true
 	}
+	if staging.hasUpgradePolicy {
+		r.upgradePolicy = staging.upgradePolicy
+		r.hasUpgradePolicy = true
+	}
+	if staging.hasClusterUpgradeCoord {
+		r.clusterUpgradeCoord = staging.clusterUpgradeCoord
+		r.hasClusterUpgradeCoord = true
+	}
+	r.maintenanceDrainers = append(r.maintenanceDrainers, staging.maintenanceDrainers...)
 	r.extraNavItems = append(r.extraNavItems, staging.extraNavItems...)
 	r.routes = append(r.routes, staging.routes...)
 	for _, route := range staging.eeRoutes {
@@ -667,6 +681,48 @@ func (r *Registry) LoginRateLimiter() LoginRateLimiter {
 	return r.loginRateLimiter
 }
 
+// SetUpgradePolicy registers an edition-specific control-plane UpgradePolicyProvider.
+func (r *Registry) SetUpgradePolicy(p UpgradePolicyProvider) {
+	if r == nil || p == nil {
+		return
+	}
+	r.mu.Lock()
+	r.upgradePolicy = p
+	r.hasUpgradePolicy = true
+	r.mu.Unlock()
+}
+
+// UpgradePolicy returns the registered UpgradePolicyProvider, or nil in pure CE.
+func (r *Registry) UpgradePolicy() UpgradePolicyProvider {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.upgradePolicy
+}
+
+// SetClusterUpgradeCoordinator registers an EE HA cluster upgrade mutex coordinator.
+func (r *Registry) SetClusterUpgradeCoordinator(c ClusterUpgradeCoordinator) {
+	if r == nil || c == nil {
+		return
+	}
+	r.mu.Lock()
+	r.clusterUpgradeCoord = c
+	r.hasClusterUpgradeCoord = true
+	r.mu.Unlock()
+}
+
+// ClusterUpgradeCoordinator returns the registered HA ClusterUpgradeCoordinator, or nil in standalone/CE.
+func (r *Registry) ClusterUpgradeCoordinator() ClusterUpgradeCoordinator {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.clusterUpgradeCoord
+}
+
 // ---- 10. UI Navigation, Routes & Lifecycle ----
 
 func (r *Registry) AddNavItem(item NavItem) {
@@ -796,6 +852,24 @@ func (r *Registry) HTTPGovernance() HTTPGovernance {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.httpGovernance
+}
+
+func (r *Registry) AddMaintenanceDrainer(name string, drainer MaintenanceDrainer) {
+	if r == nil || drainer == nil || name == "" {
+		return
+	}
+	r.mu.Lock()
+	r.maintenanceDrainers = append(r.maintenanceDrainers, NamedMaintenanceDrainer{Name: name, Drainer: drainer})
+	r.mu.Unlock()
+}
+
+func (r *Registry) MaintenanceDrainers() []NamedMaintenanceDrainer {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return append([]NamedMaintenanceDrainer(nil), r.maintenanceDrainers...)
 }
 
 func (r *Registry) AddShutdownHook(fn ShutdownHook) {

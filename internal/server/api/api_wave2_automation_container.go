@@ -140,6 +140,28 @@ func (a *API) StartCronScheduler(ctx context.Context) {
 	w.cronSvc.Start(ctx)
 }
 
+// PauseAndDrainCron pauses the background cron scheduler and drains any in-flight jobs.
+func (a *API) PauseAndDrainCron(ctx context.Context) error {
+	a.wave2cMu.Lock()
+	w := a.wave2c
+	a.wave2cMu.Unlock()
+	if w == nil || w.cronSvc == nil {
+		return nil
+	}
+	return w.cronSvc.PauseAndDrain(ctx)
+}
+
+// ResumeCron resumes the background cron scheduler after maintenance mode ends.
+func (a *API) ResumeCron() {
+	a.wave2cMu.Lock()
+	w := a.wave2c
+	a.wave2cMu.Unlock()
+	if w == nil || w.cronSvc == nil {
+		return
+	}
+	w.cronSvc.Resume()
+}
+
 func (a *API) registerWave2AutomationContainerRoutes(mux *http.ServeMux) {
 	// Host Scheduled Tasks (Cron)
 	mux.Handle("POST /api/cron/preview", a.authed(a.wave2cCronPreview))

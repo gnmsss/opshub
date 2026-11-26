@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -110,13 +111,32 @@ type Hub struct {
 	bus     *eventbus.Bus
 	mtlsMu   sync.RWMutex
 	mtlsCfg  MTLSConfig
-	routeMu  sync.RWMutex
-	routeReg ha.AgentRouteRegistry
-	nodeID   string
-	peerAddr string
+	routeMu       sync.RWMutex
+	routeReg      ha.AgentRouteRegistry
+	nodeID        string
+	peerAddr      string
+	quiesceWrites atomic.Bool
 
 	mu    sync.RWMutex
 	conns map[string]*conn
+}
+
+// SetQuiesceWrites pauses or resumes control-plane database writes from agent
+// heartbeats and metric flushes while keeping live gRPC streams connected.
+func (h *Hub) SetQuiesceWrites(quiesce bool) {
+	if h == nil {
+		return
+	}
+	h.quiesceWrites.Store(quiesce)
+}
+
+// QuiesceWrites reports whether agent-side DB writes are currently paused for
+// a control-plane maintenance/upgrade barrier.
+func (h *Hub) QuiesceWrites() bool {
+	if h == nil {
+		return false
+	}
+	return h.quiesceWrites.Load()
 }
 
 func New(st *store.Store, log *slog.Logger) *Hub {
@@ -384,8 +404,10 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 	if hello == nil {
 		return status.Error(codes.InvalidArgument, "first message must be hello")
 	}
-	if err := h.store.UpdateServerHost(stream.Context(), srv.ID, hostFromProto(hello.GetHost())); err != nil {
-		h.log.Error("update host", "id", srv.ID, "err", err)
+	if !h.QuiesceWrites() {
+		if err := h.store.UpdateServerHost(stream.Context(), srv.ID, hostFromProto(hello.GetHost())); err != nil {
+			h.log.Error("update host", "id", srv.ID, "err", err)
+		}
 	}
 
 	ctx, cancel := context.WithCancel(stream.Context())
@@ -420,13 +442,15 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 		partial, n := c.agg.result(), c.agg.n
 		diskPoints := c.diskAgg.result(c.orgID, srv.ID)
 		h.mu.Unlock()
-		if n > 0 {
-			_ = h.store.InsertMetric(context.Background(), srv.ID, partial)
+		if !h.QuiesceWrites() {
+			if n > 0 {
+				_ = h.store.InsertMetric(context.Background(), srv.ID, partial)
+			}
+			if len(diskPoints) > 0 {
+				_ = h.store.InsertDiskMetrics(context.Background(), srv.ID, diskPoints)
+			}
+			_ = h.store.TouchServer(context.Background(), srv.ID)
 		}
-		if len(diskPoints) > 0 {
-			_ = h.store.InsertDiskMetrics(context.Background(), srv.ID, diskPoints)
-		}
-		_ = h.store.TouchServer(context.Background(), srv.ID)
 		h.log.Info("agent disconnected", "id", srv.ID, "name", srv.Name)
 		if removed {
 			if bus := h.eventBus(); bus != nil {
@@ -544,6 +568,10 @@ func (h *Hub) handle(id string, c *conn, msg *agentv1.ConnectRequest) {
 		flush, point := c.agg.add(now, snap)
 		diskFlush, diskPoints := c.diskAgg.add(now, c.orgID, id, snap.DiskMounts)
 		h.mu.Unlock()
+
+		if h.QuiesceWrites() {
+			return
+		}
 		if flush {
 			if err := h.store.InsertMetric(context.Background(), id, point); err != nil {
 				h.log.Error("store metrics", "id", id, "err", err)

@@ -219,11 +219,17 @@ type AppCatalog interface {
 // Migration defines a single versioned EE schema migration executed against
 // the independent ee_schema_migrations table (never polluting CE schema_version).
 // Module is mandatory and forms the compound primary key (module, version).
+//
+// DownSQL and Reversible are optional metadata reserved for controlled future
+// minor-version downgrades; automatic rollback on upgrade failure ALWAYS
+// restores the verified pre-upgrade consistent snapshot rather than running DownSQL.
 type Migration struct {
-	Module  string
-	Version int
-	Name    string
-	SQL     string
+	Module     string
+	Version    int
+	Name       string
+	SQL        string
+	DownSQL    string
+	Reversible bool
 }
 
 // SchemaReadyHook executes after all EE modules have registered and all collected
@@ -262,4 +268,44 @@ type LoginRateLimiter interface {
 	Allow(ctx context.Context, clientIP, username string) (bool, error)
 	RecordFailure(ctx context.Context, clientIP, username string) error
 	Reset(ctx context.Context, clientIP, username string) error
+}
+
+// UpgradeSourceConfig describes an optional edition-specific control-plane update channel.
+type UpgradeSourceConfig struct {
+	ManifestURL   string            `json:"manifest_url"`
+	Headers       map[string]string `json:"-"`
+	TLSCACertPath string            `json:"-"`
+}
+
+// UpgradePolicyProvider supplies edition-specific control-plane upgrade policy
+// (e.g., EE private release channel, EE Release Ed25519 public key, and mandatory
+// production license public-key fingerprint locking).
+type UpgradePolicyProvider interface {
+	SourceConfig(ctx context.Context) UpgradeSourceConfig
+	ReleasePublicKey() []byte
+	EnforceLicensePubkeyMatch() bool
+	RequirePubkeyRotationPhrase() string
+}
+
+// ClusterUpgradeReplica describes an HA replica's quiesce & version convergence status.
+type ClusterUpgradeReplica struct {
+	NodeID        string `json:"node_id"`
+	Hostname      string `json:"hostname"`
+	AdvertiseAddr string `json:"advertise_addr"`
+	Version       string `json:"version"`
+	Quiesced      bool   `json:"quiesced"`
+}
+
+// ClusterUpgradeCoordinator enforces cluster-wide maintenance-window exclusivity
+// across EE PostgreSQL HA replicas during control-plane upgrades.
+type ClusterUpgradeCoordinator interface {
+	IsHAMode() bool
+	AcquireClusterUpgrade(ctx context.Context, upgradeID, targetVersion string, timeout time.Duration) ([]ClusterUpgradeReplica, error)
+	VerifyClusterVersionConverged(ctx context.Context, targetVersion string) ([]ClusterUpgradeReplica, bool, error)
+	// ReleaseClusterUpgradeLease marks cluster.maintenance db_migrated=true while
+	// keeping the cluster-wide write barrier active until all replicas converge to
+	// targetVersion, and immediately releases LeaseClusterUpgrade so peer replicas
+	// can start upgrading with zero delay ([BUG-V21-12]).
+	ReleaseClusterUpgradeLease(ctx context.Context, upgradeID, targetVersion string) error
+	ReleaseClusterUpgrade(ctx context.Context, upgradeID string) error
 }

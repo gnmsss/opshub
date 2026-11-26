@@ -59,6 +59,7 @@ type Manager struct {
 	tlsObservation      tlsObservationTarget
 	dnsProviderResolver func(ctx context.Context, credID string) (sitedomain.DNSProvider, error)
 	dialer              extension.AgentControlDialer
+	renewDrainer        extension.LoopDrainer
 }
 
 // SetAgentDialer routes all agent control dials through AgentRouter (enabling

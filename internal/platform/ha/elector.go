@@ -12,7 +12,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -26,6 +29,7 @@ const (
 	LeaseAlertEvaluator = "opshub.scheduler.alerts"
 	LeaseACMERenewal    = "opshub.scheduler.acme"
 	LeaseMetricsPruner  = "opshub.scheduler.maintenance"
+	LeaseClusterUpgrade = "opshub.ee.cluster.upgrade"
 )
 
 // Lease represents an acquired named lease with a monotonically increasing fencing token.
@@ -74,11 +78,11 @@ type ClusterRegistry interface {
 	StartHeartbeatLoop(ctx context.Context, node ClusterNode, interval time.Duration, leaderLeaseName string)
 }
 
-// DefaultNodeID returns OPSHUB_NODE_ID if set, or "<hostname>-<8-hex-random>".
-func DefaultNodeID() string {
-	if env := strings.TrimSpace(os.Getenv("OPSHUB_NODE_ID")); env != "" {
-		return env
-	}
+// NodeIDFileName persists the auto-generated control-plane HA node ID inside dataDir
+// so restarts and upgrades never drift node_id in ha_cluster_nodes ([BUG-V21-07]).
+const NodeIDFileName = "node.id"
+
+func generateRandomNodeID() string {
 	host, err := os.Hostname()
 	if err != nil || strings.TrimSpace(host) == "" {
 		host = "opshub-node"
@@ -86,6 +90,74 @@ func DefaultNodeID() string {
 	var rnd [4]byte
 	_, _ = rand.Read(rnd[:])
 	return host + "-" + hex.EncodeToString(rnd[:])
+}
+
+// DefaultNodeID returns OPSHUB_NODE_ID if set, or "<hostname>-<8-hex-random>".
+func DefaultNodeID() string {
+	if env := strings.TrimSpace(os.Getenv("OPSHUB_NODE_ID")); env != "" {
+		return env
+	}
+	return generateRandomNodeID()
+}
+
+// LoadOrCreateNodeID resolves a stable control-plane node ID with precedence:
+//  1. explicitNodeID (--ha-node-id)
+//  2. OPSHUB_NODE_ID env var
+//  3. persisted <dataDir>/node.id (mode 0600, created atomically on first boot)
+func LoadOrCreateNodeID(dataDir, explicitNodeID string) (string, error) {
+	if id := strings.TrimSpace(explicitNodeID); id != "" {
+		return id, nil
+	}
+	if env := strings.TrimSpace(os.Getenv("OPSHUB_NODE_ID")); env != "" {
+		return env, nil
+	}
+	dir := strings.TrimSpace(dataDir)
+	if dir == "" {
+		return generateRandomNodeID(), nil
+	}
+	p := filepath.Join(dir, NodeIDFileName)
+	if raw, err := os.ReadFile(p); err == nil {
+		if id := strings.TrimSpace(string(raw)); id != "" {
+			return id, nil
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("read %s: %w", p, err)
+	}
+
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("ensure data dir for %s: %w", NodeIDFileName, err)
+	}
+	id := generateRandomNodeID()
+	tmp, err := os.CreateTemp(dir, ".node.id-*")
+	if err != nil {
+		return "", fmt.Errorf("create temp %s: %w", NodeIDFileName, err)
+	}
+	tmpName := tmp.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = tmp.Close()
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.WriteString(id + "\n"); err != nil {
+		return "", err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		return "", err
+	}
+	if err := tmp.Sync(); err != nil {
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmpName, p); err != nil {
+		return "", err
+	}
+	ok = true
+	_ = os.Chmod(p, 0o600)
+	return id, nil
 }
 
 // LocalElector is the zero-overhead single-node LeaderElector, ClusterRegistry,

@@ -11,6 +11,7 @@ import (
 
 	"opshub/internal/modules/alerting/domain"
 	"opshub/internal/platform/eventbus"
+	"opshub/internal/platform/extension"
 )
 
 // Evaluator runs periodic metric/liveness/SSL evaluations and consumes eventbus
@@ -26,6 +27,7 @@ type Evaluator struct {
 	mu          sync.Mutex
 	now         func() time.Time
 	breachSince map[string]time.Time
+	drainer     extension.LoopDrainer
 }
 
 // NewEvaluator constructs an alert rule Evaluator.
@@ -71,6 +73,22 @@ func breachKey(ruleID, serverID, targetRef string) string {
 	return ruleID + "|" + serverID + "|" + targetRef
 }
 
+// PauseAndDrain pauses alert evaluation ticks and waits for any active tick to drain.
+func (e *Evaluator) PauseAndDrain(ctx context.Context) error {
+	if e == nil {
+		return nil
+	}
+	return e.drainer.PauseAndDrain(ctx)
+}
+
+// Resume lifts the maintenance pause on alert evaluation ticks.
+func (e *Evaluator) Resume() {
+	if e == nil {
+		return
+	}
+	e.drainer.Resume()
+}
+
 // Run starts the periodic evaluation ticker until ctx is cancelled.
 func (e *Evaluator) Run(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
@@ -83,9 +101,11 @@ func (e *Evaluator) Run(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := e.EvaluateOnce(ctx); err != nil && ctx.Err() == nil {
-				e.log.Warn("alert evaluation tick failed", "err", err)
-			}
+			e.drainer.RunTick(func() {
+				if err := e.EvaluateOnce(ctx); err != nil && ctx.Err() == nil {
+					e.log.Warn("alert evaluation tick failed", "err", err)
+				}
+			})
 		}
 	}
 }

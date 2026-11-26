@@ -25,9 +25,12 @@
 - **单中心多机管控 · 零入站端口**：
   - 控制面单端口复用 HTTP/2 与 gRPC，被管节点由轻量 Agent 主动出站建立 **mTLS 双向认证**反向隧道，无需在被管服务器开放任何额外入站管理端口（天然适配内网、NAT 与多云环境）。
   - 同时支持**免 Agent SSH**（严格 Ed25519 Host Key Pin）模式纳管与平滑接入。
-- **单二进制极速交付 · 零外部依赖**：
-  - 纯 Go（`CGO_ENABLED=0`）静态编译并通过 `go:embed` 内嵌前端产物。
-  - 默认内置 **SQLite（WAL 模式）** 零外置依赖开箱即用，原生支持 `linux/amd64` 与 `linux/arm64`。
+- **单二进制极速交付 · Web `/setup` 初始化向导（SQLite & PostgreSQL）**：
+  - 纯 Go（`CGO_ENABLED=0`）静态编译并通过 `go:embed` 内嵌前端产物，原生支持 `linux/amd64` 与 `linux/arm64`。
+  - 首次启动进入一次性 Setup Token 保护的 **Web `/setup` 引导向导**，支持开箱即用的内置 **SQLite（WAL 模式）** 或外置 **PostgreSQL** 数据库连接预检、原子落盘 `config.yaml` 与创建初始管理员（亦支持无人值守自动化部署）。
+- **控制面在线 / 离线签名升级与失败自动回滚**：
+  - 内置控制面版本升级引擎，支持**在线检测新版**与**离线包上传升级**，全链路执行 `manifest.json` + Ed25519 `manifest.json.sig` 验签、SHA-256 完整性校验与新二进制自检探针。
+  - 升级过程启用写操作维护静默屏障、升级前数据库与程序原子备份、独立 `upgrade-supervisor` 接管切换，并在新版本健康探针失败时**自动回滚恢复**。
 - **网站管理、SSL 证书与免编译多语言运行环境**：
   - 支持 Docker Nginx 与宿主机原生 Nginx 托管，内置在线配置编辑（保存前自动执行 **`nginx -t` 预检，语法错误自动回滚**不破坏线上配置）、常用伪静态规则与实时 `tail -f` 日志流。
   - 支持 Let's Encrypt **HTTP-01** 与 **DNS-01 通配符证书**（阿里云 DNS / 腾讯云 DNSPod / Cloudflare）自动签发续期与线上 TLS 握手巡检。
@@ -62,11 +65,11 @@
 
 ```bash
 # 1. 校验安装包完整性（以 linux/amd64 为例）
-sha256sum -c opshub-v2.0.0-linux-amd64.tar.gz.sha256
+sha256sum -c opshub-v2.1.0-linux-amd64.tar.gz.sha256
 
 # 2. 解压离线安装包
-tar -xzf opshub-v2.0.0-linux-amd64.tar.gz
-cd opshub-v2.0.0-linux-amd64
+tar -xzf opshub-v2.1.0-linux-amd64.tar.gz
+cd opshub-v2.1.0-linux-amd64
 
 # 3. 安装为 systemd 服务（需要 root 权限；按需选择 HTTPS 或 HTTP 模式）
 # 自动 HTTPS（Let's Encrypt，监听 80 与 443 端口）：
@@ -78,7 +81,7 @@ sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 
 > **自带 TLS 证书部署**：使用 `--listen` 模式时，可通过 systemd override（`systemctl edit opshub-server`）配置 `OPSHUB_TLS_CERT` 与 `OPSHUB_TLS_KEY` 环境变量启用自定义 HTTPS 证书，或在直接启动 `opshub-server` 时传入 `--tls-cert` 与 `--tls-key`。
 
-首次安装完成后，脚本会自动等待服务就绪、收紧数据目录与数据库文件权限，并输出控制面访问地址与初始 `admin` 凭据（后续随时可执行 `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub` 重置密码）。登录 Web 控制台后，可在 **「服务器 → 添加服务器」** 生成一次性 mTLS 安装命令，在目标 Linux 主机执行即可秒级上线。
+首次安装完成后，脚本会自动收紧数据目录权限，并输出控制面访问地址与一次性 **Web `/setup` 初始化向导**令牌（在浏览器中选择内置 SQLite WAL 或外置 PostgreSQL、设置初始 `admin` 账号并自动生成 `/var/lib/opshub/config.yaml`；后续随时可执行 `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub` 重置密码）。登录 Web 控制台后，可在 **「服务器 → 添加服务器」** 生成一次性 mTLS 安装命令秒级纳管目标主机，或在 **「系统设置 → 版本、更新与授权」** 中进行在线/离线签名升级。
 
 ### 方式二：从源码自行构建
 
@@ -139,7 +142,7 @@ CGO_ENABLED=0 go build -trimpath -o bin/opshub-agent ./cmd/agent
 | **安全中心与终端** | 防火墙（UFW / firewalld / iptables 防自锁）、SSH 加固、Fail2ban、多标签 Web PTY 终端（片段 / SFTP / 广播） | **Web 终端全量录像回放与高危命令拦截**、CIS / 等保 2.0 多机安全基线体检 |
 | **告警与通知** | 自动告警规则引擎 + 7 大渠道（SMTP / 企微 / 飞书 / 钉钉 / Telegram / 阿里云与腾讯云短信）UI 一键测通 | 跨团队告警路由、On-Call 值班排班表、分级超时升级与 MTTA / MTTR SLA 统计 |
 | **权限、审批与合规** | TOTP 2FA、IP 白名单、自定义安全入口、在线会话、基础多用户（管理员 / 只读）、审计筛选与导出 | **多组织/项目/资源组隔离、细粒度 RBAC + 职责分离（SoD）、高危变更在线审批流与 JIT 临时提权、企业 SSO（OIDC / SAML / LDAP / IM 目录同步）、防篡改审计哈希链与 SIEM 实时推送** |
-| **部署架构与品牌** | 单二进制 + SQLite WAL、深浅双色现代运维台 | **外置 PostgreSQL 16 生产切换、控制面多副本无状态 HA（Peer mTLS 转发，零外部队列依赖）、品牌白标定制与全离线政企交付包** |
+| **部署架构与在线升级** | 单二进制 + Web `/setup` 向导（SQLite WAL 或外置 PostgreSQL）、控制面在线/离线签名升级与自动回滚、深浅双色现代运维台 | **控制面多副本无状态 HA（外置 PostgreSQL 16 + Peer mTLS 转发，零外部队列依赖）、HA 集群协调升级、品牌白标定制与全离线政企交付包** |
 
 ---
 

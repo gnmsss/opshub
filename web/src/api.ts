@@ -17,6 +17,17 @@ export type ApiErrorCode =
   | 'AGENT_RECONNECTING'
   | 'VALIDATION_ERROR'
   | 'MFA_REQUIRED'
+  | 'SETUP_REQUIRED'
+  | 'SETUP_TOKEN_INVALID'
+  | 'SETUP_ALREADY_COMPLETED'
+  | 'SETUP_DB_NOT_EMPTY'
+  | 'SECRET_KEY_MISMATCH'
+  | 'SYSTEM_UPGRADING'
+  | 'UPGRADE_SIGNATURE_INVALID'
+  | 'UPGRADE_EDITION_MISMATCH'
+  | 'UPGRADE_PUBKEY_MISMATCH'
+  | 'UPGRADE_PREFLIGHT_FAILED'
+  | 'UPGRADE_IN_PROGRESS'
   | (string & {})
 
 export interface StructuredApiErrorPayload {
@@ -173,10 +184,17 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
+    const err = parseApiError(res.status, data, res.statusText)
+    if (res.status === 503 && err.code === 'SETUP_REQUIRED') {
+      if (typeof window !== 'undefined' && window.location.pathname !== '/setup') {
+        window.location.assign('/setup')
+      }
+      notifyApiError(err)
+      throw err
+    }
     if (res.status === 401 && !path.startsWith('/api/auth/')) {
       window.location.assign('/login')
     }
-    const err = parseApiError(res.status, data, res.statusText)
     notifyApiError(err)
     throw err
   }

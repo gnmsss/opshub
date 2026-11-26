@@ -1,6 +1,13 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+CE_RELEASE_PUBKEY_HEX ?=
+ALLOW_PLACEHOLDER_RELEASE_KEY ?= 0
+PLACEHOLDER_CE_PUBKEY := 6f1c8a9b3d4e5f2019a7c8b4e3d2f1a09876543210fedcba0123456789abcdef
+
 LDFLAGS := -s -w -X opshub/internal/common/version.Version=$(VERSION) -X opshub/internal/common/version.Commit=$(COMMIT)
+ifneq ($(strip $(CE_RELEASE_PUBKEY_HEX)),)
+LDFLAGS += -X opshub/internal/modules/sysupgrade/app.DefaultCEReleasePublicKeyHex=$(CE_RELEASE_PUBKEY_HEX)
+endif
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 
 # Agent platforms served by opshub-server for `install.sh`.
@@ -19,7 +26,20 @@ TAR_XATTR_FLAGS := $(strip $(shell \
 	fi; \
 	echo "$$flags"))
 
-.PHONY: all build proto web server agents release dev dev-web dev-agent test
+.PHONY: all build proto web server agents release verify-release-pubkeys dev dev-web dev-agent test
+
+# Release gate preventing official release packages from shipping with
+# placeholder Ed25519 release public keys unless explicitly overridden for dev/QA.
+verify-release-pubkeys:
+	@if [ "$(ALLOW_PLACEHOLDER_RELEASE_KEY)" = "1" ]; then \
+		echo "warn: ALLOW_PLACEHOLDER_RELEASE_KEY=1 set; skipping release Ed25519 key check"; \
+	else \
+		key="$(CE_RELEASE_PUBKEY_HEX)"; placeholder="$(PLACEHOLDER_CE_PUBKEY)"; label="CE_RELEASE_PUBKEY_HEX"; \
+		if [ -z "$$key" ] || [ "$$key" = "$$placeholder" ] || ! printf '%s' "$$key" | grep -Eq '^[0-9a-fA-F]{64}$$'; then \
+			echo "ERROR: $$label must be a real 64-hex Ed25519 public key (not placeholder) for release builds; pass ALLOW_PLACEHOLDER_RELEASE_KEY=1 only for local dev/QA" >&2; \
+			exit 1; \
+		fi; \
+	fi
 
 all: build
 
@@ -46,7 +66,7 @@ agents:
 # Each contains opshub-server for that arch, agents for all AGENT_PLATFORMS and
 # install-server.sh.
 RELEASE_ARCHS ?= amd64 arm64
-release: web agents
+release: verify-release-pubkeys web agents
 	@for arch in $(RELEASE_ARCHS); do \
 		name=opshub-$(VERSION)-linux-$$arch; d=bin/release/$$name; \
 		echo "packaging $$name"; \

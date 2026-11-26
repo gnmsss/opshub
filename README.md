@@ -25,9 +25,12 @@
 - **Single Control Plane, Multi-Server Management · Zero Inbound Ports**:
   - The control plane multiplexes HTTP/2 and gRPC on a single port. Managed hosts run a lightweight agent that dials outbound to establish **mTLS-authenticated** reverse tunnels—requiring **zero inbound management ports** on managed servers (ideal for private VPCs, NAT environments, and multi-cloud fleets).
   - Also supports **Agentless SSH** management with strict Ed25519 Host Key Pinning and seamless onboarding.
-- **Single-Binary Delivery · Zero External Dependencies**:
-  - Pure Go (`CGO_ENABLED=0`) static binaries with the React frontend embedded via `go:embed`.
-  - Runs out of the box with embedded **SQLite (WAL mode)**—no external database required—with native support for `linux/amd64` and `linux/arm64`.
+- **Single-Binary Delivery · Guided Web `/setup` Wizard (SQLite & PostgreSQL)**:
+  - Pure Go (`CGO_ENABLED=0`) static binaries with the React frontend embedded via `go:embed`, natively built for `linux/amd64` and `linux/arm64`.
+  - Runs out of the box with embedded **SQLite (WAL mode)** or an external **PostgreSQL** database—configured safely on first launch via a one-time setup-token protected **Web `/setup` wizard** (atomic `config.yaml` generation, live DB pre-flight test, and initial admin creation; also supports headless/automated installs).
+- **Signed Control-Plane Online & Offline Upgrades with Automatic Rollback**:
+  - Built-in control-plane upgrade engine supporting both **online release checks** and **air-gapped offline package uploads** (`manifest.json` + Ed25519 `manifest.json.sig` + SHA-256 + binary self-probe verification).
+  - Coordinated maintenance write barrier, pre-upgrade DB & binary snapshots, detached `upgrade-supervisor` process, and **automatic rollback** if health probes fail after restart.
 - **Websites, SSL Certificates & Compilation-Free Multi-Language Runtimes**:
   - Manages both Docker-based and native host Nginx deployments with an online configuration editor featuring automatic **`nginx -t` pre-flight validation and rollback** on syntax errors, built-in rewrite presets, and real-time `tail -f` log streaming.
   - Automated Let's Encrypt **HTTP-01** and **DNS-01 wildcard certificates** (Alibaba Cloud DNS, Tencent Cloud DNSPod, Cloudflare) with scheduled renewal and live TLS handshake inspection.
@@ -62,11 +65,11 @@ Download the release archive and `.sha256` checksum for your architecture from [
 
 ```bash
 # 1. Verify archive integrity (linux/amd64 example)
-sha256sum -c opshub-v2.0.0-linux-amd64.tar.gz.sha256
+sha256sum -c opshub-v2.1.0-linux-amd64.tar.gz.sha256
 
 # 2. Extract the release package
-tar -xzf opshub-v2.0.0-linux-amd64.tar.gz
-cd opshub-v2.0.0-linux-amd64
+tar -xzf opshub-v2.1.0-linux-amd64.tar.gz
+cd opshub-v2.1.0-linux-amd64
 
 # 3. Install as a systemd service (requires root; choose HTTPS or HTTP mode)
 # Automatic HTTPS via Let's Encrypt (opens ports 80 and 443):
@@ -78,7 +81,7 @@ sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 
 > **Bring-your-own TLS certificate**: When deploying with `--listen`, you can configure `OPSHUB_TLS_CERT` and `OPSHUB_TLS_KEY` via a systemd override (`systemctl edit opshub-server`), or pass `--tls-cert` and `--tls-key` directly when launching `opshub-server`.
 
-Upon first installation, `install-server.sh` waits for initialization, locks down database directory/file permissions, and prints the console URL along with the initial `admin` credentials (you can reset the password anytime via `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub`). After signing in, open **Servers → Add Server** to generate a one-time mTLS agent install command and onboard target Linux hosts in seconds.
+Upon first installation, `install-server.sh` locks down directory permissions and prints the console URL together with a one-time setup token for the **Web `/setup` initialization wizard** (where you select SQLite WAL or external PostgreSQL, set your initial `admin` account, and generate `/var/lib/opshub/config.yaml`; headless installations can also pre-seed `config.yaml` or reset passwords anytime via `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub`). After signing in, open **Servers → Add Server** to generate a one-time mTLS agent install command and onboard target Linux hosts in seconds, or open **Settings → Version, Updates & License** to check for signed releases or upload offline upgrade bundles.
 
 ### Option 2: Build from Source
 
@@ -139,7 +142,7 @@ This repository contains **OpsHub Community Edition (CE)** only. **OpsHub Enterp
 | **Security Center & Terminal** | Firewall (UFW / firewalld / iptables with anti-lockout), SSH hardening, Fail2ban, multi-tab Web PTY terminal (snippets, SFTP, broadcast) | **Full Web terminal session recording/replay & dangerous command blocking**, multi-host CIS / compliance security baselines |
 | **Alerting & Notifications** | Automated alert rule engine + 7 notification channels (SMTP, WeCom, Feishu, DingTalk, Telegram, Alibaba/Tencent SMS) with one-click test | Cross-team alert routing, On-Call schedules, tiered escalation & MTTA/MTTR SLA analytics |
 | **Access Control, Approvals & Compliance** | TOTP 2FA, IP allowlist, custom security entrance, active sessions, basic roles (admin / read-only), audit filtering & export | **Multi-org/project/resource-group isolation, fine-grained RBAC + Separation of Duties (SoD), high-risk change approvals & JIT elevation, Enterprise SSO (OIDC/SAML/LDAP/IM sync), tamper-evident audit hash chains & real-time SIEM streaming** |
-| **Deployment Architecture & Branding** | Single binary + SQLite WAL, modern dark/light console | **External PostgreSQL 16 production cutover, stateless multi-replica control-plane HA (peer mTLS forwarding, zero external queue), white-label branding & air-gapped enterprise bundles** |
+| **Deployment Architecture & Upgrades** | Single binary + Web `/setup` wizard (SQLite WAL or PostgreSQL), signed online/offline control-plane upgrades with automatic rollback, modern dark/light console | **Stateless multi-replica control-plane HA (PostgreSQL 16 + peer mTLS forwarding, zero external queue), HA cluster-coordinated upgrades, white-label branding & air-gapped enterprise bundles** |
 
 ---
 

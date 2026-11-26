@@ -35,6 +35,10 @@ export default function LoginPage() {
     const controller = new AbortController()
     fetchPublicBootstrap(controller.signal)
       .then((info) => {
+        if (info.setup_required) {
+          navigate('/setup', { replace: true })
+          return
+        }
         setBootstrap(info)
         if (info.default_theme) {
           applyDefaultPreference(info.default_theme)
@@ -48,7 +52,7 @@ export default function LoginPage() {
     return () => {
       controller.abort()
     }
-  }, [applyDefaultPreference])
+  }, [applyDefaultPreference, navigate])
 
   useEffect(() => {
     document.title = `登录 · ${bootstrap.brand_name || 'OpsHub'}`

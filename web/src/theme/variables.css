@@ -27,6 +27,7 @@
   --oh-text-muted: #94A3B8;
 
   --oh-brand: #3B82F6;
+  --oh-accent: #3B82F6;
   --oh-brand-soft: rgba(59, 130, 246, 0.18);
   --oh-telemetry: #22D3EE;
   --oh-telemetry-soft: rgba(34, 211, 238, 0.16);
@@ -75,6 +76,14 @@
   --oh-circuit-break: #F87171;
   --oh-timeline-track: rgba(148, 163, 184, 0.24);
   --oh-timeline-mark-ring: rgba(244, 63, 94, 0.3);
+
+  /* Design System v2.1: Setup Wizard & Upgrade/Rollback Engine */
+  --oh-step-active-bg: rgba(59, 130, 246, 0.16);
+  --oh-step-done: #34D399;
+  --oh-rollback-bg: rgba(245, 158, 11, 0.14);
+  --oh-halt-bg: rgba(239, 68, 68, 0.14);
+  --oh-halt-border: rgba(248, 113, 113, 0.4);
+  --oh-preflight-bg: #0B1120;
 }
 
 [data-theme='light'] {
@@ -105,6 +114,7 @@
   --oh-text-muted: #64748B;
 
   --oh-brand: #2563EB;
+  --oh-accent: #2563EB;
   --oh-brand-soft: rgba(37, 99, 235, 0.1);
   --oh-telemetry: #0891B2;
   --oh-telemetry-soft: rgba(8, 145, 178, 0.12);
@@ -153,6 +163,14 @@
   --oh-circuit-break: #DC2626;
   --oh-timeline-track: rgba(148, 163, 184, 0.26);
   --oh-timeline-mark-ring: rgba(244, 63, 94, 0.28);
+
+  /* Design System v2.1: Setup Wizard & Upgrade/Rollback Engine */
+  --oh-step-active-bg: rgba(37, 99, 235, 0.1);
+  --oh-step-done: #059669;
+  --oh-rollback-bg: rgba(217, 119, 6, 0.1);
+  --oh-halt-bg: rgba(220, 38, 38, 0.08);
+  --oh-halt-border: rgba(220, 38, 38, 0.32);
+  --oh-preflight-bg: #F8FAFC;
 }
 
 * {
@@ -334,6 +352,14 @@ body,
   color: #DDD6FE;
 }
 
+.oh-nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--oh-accent);
+  flex-shrink: 0;
+}
+
 /* Sticky Topbar */
 .oh-topbar {
   height: 52px !important;
@@ -437,6 +463,14 @@ body,
   background: var(--oh-ee-solid-hover) !important;
   border-color: var(--oh-ee-solid-hover) !important;
   color: var(--oh-ee-solid-fg) !important;
+}
+
+.oh-btn-ee.ant-btn-primary:disabled,
+.oh-btn-ee.ant-btn-primary.ant-btn-disabled {
+  opacity: 0.42 !important;
+  filter: grayscale(0.45);
+  cursor: not-allowed !important;
+  box-shadow: none !important;
 }
 
 /* Code / Terminal Surfaces */
@@ -756,4 +790,203 @@ body,
 .oh-diff-line-ctx {
   color: var(--oh-code-muted);
   padding: 1px 8px;
+}
+
+/* Design System v2.1: Setup Wizard & Control-Plane Upgrade/Rollback */
+.oh-setup-card {
+  width: 100%;
+  max-width: 660px;
+  background: var(--oh-bg-surface);
+  border: 1px solid var(--oh-border);
+  border-radius: 16px;
+  padding: 28px 32px;
+  box-shadow: var(--oh-shadow-card);
+}
+
+@media (max-width: 600px) {
+  .oh-setup-card {
+    padding: 20px 16px;
+  }
+}
+
+.oh-setup-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 600px) {
+  .oh-setup-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.oh-setup-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--oh-border);
+  background: var(--oh-bg-subtle);
+  color: var(--oh-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.oh-setup-step.active {
+  background: var(--oh-step-active-bg);
+  border-color: var(--oh-brand);
+  color: var(--oh-text-primary);
+  font-weight: 600;
+}
+
+.oh-setup-step.done {
+  border-color: var(--oh-step-done);
+  color: var(--oh-text-primary);
+}
+
+.oh-setup-step-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--oh-bg-elevated);
+  color: var(--oh-text-secondary);
+}
+
+.oh-setup-step.active .oh-setup-step-dot {
+  background: var(--oh-brand);
+  color: var(--oh-ee-solid-fg);
+}
+
+.oh-setup-step.done .oh-setup-step-dot {
+  background: var(--oh-step-done);
+  color: var(--oh-ee-solid-fg);
+}
+
+.oh-setup-step.error {
+  border-color: var(--oh-err);
+  background: var(--oh-halt-bg);
+  color: var(--oh-err);
+  font-weight: 600;
+}
+
+.oh-setup-step.error .oh-setup-step-dot {
+  background: var(--oh-err);
+  color: var(--oh-ee-solid-fg);
+}
+
+.oh-setup-step.warn {
+  border-color: var(--oh-warn);
+  background: var(--oh-rollback-bg);
+  color: var(--oh-text-primary);
+  font-weight: 600;
+}
+
+.oh-setup-step.warn .oh-setup-step-dot {
+  background: var(--oh-warn);
+  color: var(--oh-ee-solid-fg);
+}
+
+.oh-db-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .oh-db-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.oh-db-card {
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--oh-border);
+  background: var(--oh-bg-subtle);
+  color: var(--oh-text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.oh-db-card:hover {
+  border-color: var(--oh-border-strong);
+}
+
+.oh-db-card.active {
+  border-color: var(--oh-brand);
+  background: var(--oh-step-active-bg);
+}
+
+.oh-pw-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.oh-pw-seg {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--oh-bg-elevated);
+  transition: background-color 0.15s ease;
+}
+
+.oh-pw-seg.tone-err {
+  background: var(--oh-err);
+}
+
+.oh-pw-seg.tone-warn {
+  background: var(--oh-warn);
+}
+
+.oh-pw-seg.tone-brand {
+  background: var(--oh-brand);
+}
+
+.oh-pw-seg.tone-ok {
+  background: var(--oh-step-done);
+}
+
+.oh-preflight-box {
+  background: var(--oh-preflight-bg);
+  border: 1px solid var(--oh-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.oh-rollback-card {
+  background: var(--oh-rollback-bg);
+  border: 1px solid var(--oh-warn);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.oh-halt-card {
+  background: var(--oh-halt-bg);
+  border: 1.5px solid var(--oh-halt-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.oh-release-highlight {
+  border: 1.5px solid var(--oh-brand);
+  background: var(--oh-step-active-bg);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.oh-release-highlight.ee {
+  border-color: var(--oh-ee-border);
+  background: var(--oh-ee-soft);
 }

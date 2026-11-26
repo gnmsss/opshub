@@ -28,9 +28,21 @@ const (
 	CodeInvalidMFACode   = "INVALID_MFA_CODE"
 	CodeConflict         = "CONFLICT"
 	CodeValidationError  = "VALIDATION_ERROR"
-	CodeUnauthorized     = "UNAUTHORIZED"
-	CodeNotFound         = "NOT_FOUND"
-	CodeInternalError    = "INTERNAL_ERROR"
+	CodeUnauthorized          = "UNAUTHORIZED"
+	CodeNotFound              = "NOT_FOUND"
+	CodeInternalError         = "INTERNAL_ERROR"
+	CodeSetupRequired         = "SETUP_REQUIRED"
+	CodeSetupTokenInvalid     = "SETUP_TOKEN_INVALID"
+	CodeSetupAlreadyCompleted = "SETUP_ALREADY_COMPLETED"
+	CodeSetupDBNotEmpty       = "SETUP_DB_NOT_EMPTY"
+	CodeSecretKeyMismatch     = "SECRET_KEY_MISMATCH"
+	CodeRateLimited           = "RATE_LIMITED"
+	CodeSystemUpgrading       = "SYSTEM_UPGRADING"
+	CodeUpgradeSignatureInvalid = "UPGRADE_SIGNATURE_INVALID"
+	CodeUpgradeEditionMismatch  = "UPGRADE_EDITION_MISMATCH"
+	CodeUpgradePubkeyMismatch   = "UPGRADE_PUBKEY_MISMATCH"
+	CodeUpgradePreflightFailed  = "UPGRADE_PREFLIGHT_FAILED"
+	CodeUpgradeInProgress       = "UPGRADE_IN_PROGRESS"
 )
 
 // ErrorDetail is the structured body inside {"error": ...}.
@@ -206,6 +218,132 @@ func InternalError(message string) *APIError {
 	return &APIError{
 		Status: http.StatusInternalServerError,
 		Detail: ErrorDetail{Code: CodeInternalError, Message: message},
+	}
+}
+
+// SetupRequired returns a 503 Service Unavailable error when the server is in Setup Mode.
+func SetupRequired(message string) *APIError {
+	if message == "" {
+		message = "server setup is required before using this endpoint"
+	}
+	return &APIError{
+		Status: http.StatusServiceUnavailable,
+		Detail: ErrorDetail{Code: CodeSetupRequired, Message: message},
+	}
+}
+
+// SetupTokenInvalid returns a 403 Forbidden error for missing or invalid X-Setup-Token.
+func SetupTokenInvalid(message string) *APIError {
+	if message == "" {
+		message = "invalid or missing setup token"
+	}
+	return &APIError{
+		Status: http.StatusForbidden,
+		Detail: ErrorDetail{Code: CodeSetupTokenInvalid, Message: message},
+	}
+}
+
+// SetupAlreadyCompleted returns a 410 Gone error when setup endpoints are called after initialization.
+func SetupAlreadyCompleted(message string) *APIError {
+	if message == "" {
+		message = "server setup has already been completed"
+	}
+	return &APIError{
+		Status: http.StatusGone,
+		Detail: ErrorDetail{Code: CodeSetupAlreadyCompleted, Message: message},
+	}
+}
+
+// SetupDBNotEmpty returns a 409 Conflict error when the target database already contains OpsHub users.
+func SetupDBNotEmpty(message string, existingUsers int) *APIError {
+	if message == "" {
+		message = "target database already contains existing OpsHub users"
+	}
+	return &APIError{
+		Status: http.StatusConflict,
+		Detail: ErrorDetail{
+			Code:    CodeSetupDBNotEmpty,
+			Message: message,
+			Details: map[string]any{
+				"existing_users_count": existingUsers,
+			},
+		},
+	}
+}
+
+// SecretKeyMismatch returns a 422 Unprocessable Entity error when the active
+// master key (secret.key / OPSHUB_SECRET_KEY) cannot decrypt existing database ciphertexts.
+func SecretKeyMismatch(message string) *APIError {
+	if message == "" {
+		message = "current master key (secret.key / OPSHUB_SECRET_KEY) cannot decrypt existing encrypted records; sync the original master key before adopting this database"
+	}
+	return &APIError{
+		Status: http.StatusUnprocessableEntity,
+		Detail: ErrorDetail{Code: CodeSecretKeyMismatch, Message: message},
+	}
+}
+
+// RateLimited returns a 429 Too Many Requests error.
+func RateLimited(message string) *APIError {
+	if message == "" {
+		message = "too many failed attempts, please try again later"
+	}
+	return &APIError{
+		Status: http.StatusTooManyRequests,
+		Detail: ErrorDetail{Code: CodeRateLimited, Message: message},
+	}
+}
+
+// SystemUpgrading returns a 503 Service Unavailable error when the control-plane
+// maintenance write barrier is active during an upgrade.
+func SystemUpgrading(message string) *APIError {
+	if message == "" {
+		message = "control plane is currently upgrading; write operations are temporarily paused"
+	}
+	return &APIError{
+		Status: http.StatusServiceUnavailable,
+		Detail: ErrorDetail{Code: CodeSystemUpgrading, Message: message},
+	}
+}
+
+// UpgradePubkeyMismatch returns a 409 Conflict error when an EE target binary has
+// a different built-in Ed25519 License public key fingerprint than the active server.
+func UpgradePubkeyMismatch(message, currentFP, stagedFP string) *APIError {
+	if message == "" {
+		message = "target binary license public key fingerprint differs from the active server"
+	}
+	return &APIError{
+		Status: http.StatusConflict,
+		Detail: ErrorDetail{
+			Code:    CodeUpgradePubkeyMismatch,
+			Message: message,
+			Details: map[string]any{
+				"current_fingerprint": currentFP,
+				"staged_fingerprint":  stagedFP,
+			},
+		},
+	}
+}
+
+// UpgradeInProgress returns a 409 Conflict error when another control-plane upgrade is already running.
+func UpgradeInProgress(message string) *APIError {
+	if message == "" {
+		message = "another control-plane upgrade is already in progress"
+	}
+	return &APIError{
+		Status: http.StatusConflict,
+		Detail: ErrorDetail{Code: CodeUpgradeInProgress, Message: message},
+	}
+}
+
+// UpgradeValidationError returns a 422 Unprocessable Entity error with a specific upgrade error code.
+func UpgradeValidationError(code, message string, details map[string]any) *APIError {
+	if code == "" {
+		code = CodeValidationError
+	}
+	return &APIError{
+		Status: http.StatusUnprocessableEntity,
+		Detail: ErrorDetail{Code: code, Message: message, Details: details},
 	}
 }
 

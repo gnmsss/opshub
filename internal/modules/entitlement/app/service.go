@@ -199,6 +199,8 @@ func (s *Service) Bootstrap(ctx context.Context) (*domain.PublicBootstrap, error
 		DefaultTheme:          defaultTheme,
 		AuthProviders:         providers,
 		ExternalAuthProviders: extProviders,
+		SetupRequired:         false,
+		SupportedDBDrivers:    []string{"sqlite", "postgres"},
 	}
 	if wl := s.resolveWhiteLabel(ctx, ev.features); wl != nil {
 		if wl.BrandName != "" {

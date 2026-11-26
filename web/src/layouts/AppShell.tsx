@@ -36,7 +36,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 
-import { api, type User } from '../api'
+import { api, subscribeApiError, type User } from '../api'
 import ChangePasswordModal from '../components/ChangePasswordModal'
 import CommandPalette from '../components/common/CommandPalette'
 import IncidentBanner from '../components/common/IncidentBanner'
@@ -47,10 +47,12 @@ import TaskStreamDrawer from '../components/common/TaskStreamDrawer'
 import { CapabilitiesProvider, useCapabilities } from '../contexts/CapabilitiesContext'
 import { HostScopeProvider, useHostScope } from '../contexts/HostScopeContext'
 import { TaskStreamProvider, useTaskStream } from '../contexts/TaskStreamContext'
-import { isUnlimitedLimit } from '../services/capabilities'
+import { fetchPublicBootstrap, isSystemUpgradingError, isUnlimitedLimit } from '../services/capabilities'
+import { subscribeUpgradeStatusUpdated, sysupgradeApi } from '../services/sysupgradeApi'
 import { wave2Api } from '../services/wave2Api'
 import { useOpsHubTheme, type ThemePreference } from '../theme/ThemeProvider'
 import { applyFaviconUrl } from '../utils/whitelabel'
+import { canManageUpgrades, hasAvailableUpgrade } from '../v21SetupUpgradeLogic.mjs'
 
 const { Header, Sider, Content } = Layout
 
@@ -60,6 +62,8 @@ interface NavItem {
   icon: React.ReactNode
   badge?: string
   badgeTone?: 'dim' | 'err' | 'brand' | 'ee'
+  dot?: boolean
+  dotTitle?: string
 }
 
 interface NavGroup {
@@ -193,6 +197,65 @@ function AppShellInner({ user }: { user: User }) {
   const [cmdOpen, setCmdOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
   const [firingAlertCount, setFiringAlertCount] = useState<number | null>(null)
+  const [systemUpgrading, setSystemUpgrading] = useState(false)
+  const [hasSystemUpdate, setHasSystemUpdate] = useState(false)
+
+  const canUpgrade = canManageUpgrades(capabilities.actor.role, capabilities.actor.permissions)
+
+  // [BUG-V21-03] Show restrained accent blue dot on "系统设置" ONLY for owner/system:write
+  // when /api/system/upgrade/status reports an available update (and sync immediately after manual check).
+  useEffect(() => {
+    if (!canUpgrade) {
+      setHasSystemUpdate(false)
+      return
+    }
+    let alive = true
+    const controller = new AbortController()
+    void sysupgradeApi
+      .status(controller.signal)
+      .then((res) => {
+        if (alive) setHasSystemUpdate(hasAvailableUpgrade(res))
+      })
+      .catch(() => {})
+    const unsub = subscribeUpgradeStatusUpdated((hasUpdate) => {
+      if (alive) setHasSystemUpdate(hasUpdate)
+    })
+    return () => {
+      alive = false
+      controller.abort()
+      unsub()
+    }
+  }, [canUpgrade])
+
+  // Listen for 503 SYSTEM_UPGRADING without forcing logout or spamming error toasts.
+  useEffect(() => {
+    return subscribeApiError((err) => {
+      if (isSystemUpgradingError(err)) {
+        setSystemUpgrading(true)
+      }
+    })
+  }, [])
+
+  // Auto-clear maintenance banner once /api/public/bootstrap & /api/system/upgrade/status recover.
+  useEffect(() => {
+    if (!systemUpgrading) return
+    let alive = true
+    const timer = window.setInterval(() => {
+      void fetch('/api/system/upgrade/status', { credentials: 'same-origin', cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!alive || !data || typeof data !== 'object') return
+          if (!data.maintenance_mode) {
+            setSystemUpgrading(false)
+          }
+        })
+        .catch(() => {})
+    }, 3000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [systemUpgrading])
 
   useEffect(() => {
     let alive = true
@@ -347,6 +410,8 @@ function AppShellInner({ user }: { user: User }) {
             path: '/settings',
             label: '系统设置',
             icon: <SettingOutlined className="oh-nav-icon" />,
+            dot: canUpgrade && hasSystemUpdate,
+            dotTitle: '发现新版本可升级',
           },
         ],
       },
@@ -387,7 +452,7 @@ function AppShellInner({ user }: { user: User }) {
     }
 
     return base
-  }, [hostBadge, activeAlertsCount, isEE, capabilities.ui.extra_nav_items])
+  }, [hostBadge, activeAlertsCount, isEE, canUpgrade, hasSystemUpdate, capabilities.ui.extra_nav_items])
 
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/'
@@ -456,6 +521,8 @@ function AppShellInner({ user }: { user: User }) {
               marginBottom: 8,
               borderBottom: '1px solid var(--oh-sidebar-border)',
               cursor: 'pointer',
+              minWidth: 0,
+              overflow: 'hidden',
             }}
             onClick={() => navigate('/')}
           >
@@ -488,6 +555,13 @@ function AppShellInner({ user }: { user: User }) {
                       </span>
                       {!collapsed && item.badge && (
                         <span className={`oh-nav-badge ${item.badgeTone ?? 'dim'}`}>{item.badge}</span>
+                      )}
+                      {!collapsed && !item.badge && item.dot && (
+                        <span
+                          className="oh-nav-dot"
+                          title={item.dotTitle}
+                          aria-label={item.dotTitle || '有新版本更新'}
+                        />
                       )}
                     </button>
                   )
@@ -627,6 +701,20 @@ function AppShellInner({ user }: { user: User }) {
         </Header>
 
         <Content style={{ padding: '18px 20px 28px', minWidth: 0 }}>
+          {systemUpgrading && (
+            <div style={{ marginBottom: 14 }}>
+              <IncidentBanner
+                severity="warning"
+                dismissible={false}
+                title="系统正在执行受控版本升级，写操作已短暂静默，请勿重复操作（完成后自动恢复）"
+                action={
+                  <Button size="small" onClick={() => navigate('/settings?tab=license')}>
+                    查看升级进度
+                  </Button>
+                }
+              />
+            </div>
+          )}
           {quotaOrLicenseNotice && (
             <div style={{ marginBottom: 14 }}>
               <IncidentBanner
@@ -656,10 +744,37 @@ export default function AppShell() {
   const [user, setUser] = useState<User | null>(null)
 
   useEffect(() => {
-    api
-      .me()
-      .then(setUser)
-      .catch(() => navigate('/login', { replace: true }))
+    let alive = true
+    fetchPublicBootstrap()
+      .then((info) => {
+        if (!alive) return
+        if (info.setup_required) {
+          navigate('/setup', { replace: true })
+          return
+        }
+        return api
+          .me()
+          .then((u) => {
+            if (alive) setUser(u)
+          })
+          .catch(() => {
+            if (alive) navigate('/login', { replace: true })
+          })
+      })
+      .catch(() => {
+        if (!alive) return
+        api
+          .me()
+          .then((u) => {
+            if (alive) setUser(u)
+          })
+          .catch(() => {
+            if (alive) navigate('/login', { replace: true })
+          })
+      })
+    return () => {
+      alive = false
+    }
   }, [navigate])
 
   if (!user) {

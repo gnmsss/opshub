@@ -33,6 +33,8 @@ import (
 	entitlementinfra "opshub/internal/modules/entitlement/infra"
 	nodedomain "opshub/internal/modules/node/domain"
 	nodeinfra "opshub/internal/modules/node/infra"
+	upgradeapp "opshub/internal/modules/sysupgrade/app"
+	upgradehttp "opshub/internal/modules/sysupgrade/http"
 	"opshub/internal/platform/eventbus"
 	"opshub/internal/platform/extension"
 	"opshub/internal/platform/httpkit"
@@ -79,6 +81,8 @@ type Config struct {
 	MaxUploadBytes            int64
 	AllowDockerInspectSecrets bool
 	DirectNotificationSender  *notifications.DirectSender
+	SysUpgrade                *upgradeapp.Service
+	MaintenanceBarrier        *upgradeapp.MaintenanceBarrier
 }
 
 type API struct {
@@ -154,6 +158,9 @@ func (a *API) Handler() http.Handler {
 
 	// Public
 	mux.HandleFunc("GET /api/public/bootstrap", a.publicBootstrap)
+	mux.HandleFunc("/api/public/setup/", func(w http.ResponseWriter, r *http.Request) {
+		httpkit.WriteError(w, r, httpkit.SetupAlreadyCompleted("server setup has already been completed"))
+	})
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.HandleFunc("POST /api/auth/logout", a.logout)
 	mux.HandleFunc("GET /api/version", a.version)
@@ -164,6 +171,44 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("GET /api/system/capabilities", a.authed(a.systemCapabilities))
 	mux.Handle("POST /api/system/license", a.authed(a.installLicense))
 	mux.Handle("DELETE /api/system/license", a.authed(a.deleteLicense))
+	if a.cfg.SysUpgrade != nil {
+		uh := upgradehttp.NewHandler(a.cfg.SysUpgrade)
+		mux.Handle("GET /api/system/upgrade/status", a.authedPerm("system", "read", uh.Status))
+		mux.Handle("GET /api/system/upgrade/history", a.authedPerm("system", "read", uh.History))
+		mux.Handle("POST /api/system/upgrade/check", a.authedPerm("system", "write", uh.Check))
+		mux.Handle("POST /api/system/upgrade/preflight", a.authedPerm("system", "write", uh.Preflight))
+		mux.Handle("POST /api/system/upgrade/upload", a.authedPerm("system", "write", uh.Upload))
+		mux.Handle("POST /api/system/upgrade/start", a.authedPerm("system", "write", func(w http.ResponseWriter, r *http.Request) {
+			actor := ""
+			if u := userFrom(r.Context()); u != nil {
+				actor = u.Username
+			}
+			if !a.EvaluateChangeGate(w, r, auditdomain.ChangeProposal{
+				Action:       "system.upgrade.start",
+				ResourceType: "system_upgrade",
+				ResourceID:   "control-plane",
+				Summary:      "Start control-plane version upgrade",
+			}) {
+				return
+			}
+			uh.Start(w, r, actor)
+		}))
+		mux.Handle("POST /api/system/upgrade/reset-halted", a.authedPerm("system", "write", func(w http.ResponseWriter, r *http.Request) {
+			actor := ""
+			if u := userFrom(r.Context()); u != nil {
+				actor = u.Username
+			}
+			if !a.EvaluateChangeGate(w, r, auditdomain.ChangeProposal{
+				Action:       "system.upgrade.reset_halted",
+				ResourceType: "system_upgrade",
+				ResourceID:   "control-plane",
+				Summary:      "Reset ROLLBACK_FAILED_HALTED state after manual recovery",
+			}) {
+				return
+			}
+			uh.ResetHalted(w, r, actor)
+		}))
+	}
 	mux.Handle("GET /api/auth/me", a.authed(a.me))
 	mux.Handle("POST /api/auth/password", a.authed(a.changePassword))
 	mux.Handle("GET /api/audit-logs", a.authedPerm("audit", "read", a.listAuditEntries))
@@ -308,6 +353,9 @@ func (a *API) Handler() http.Handler {
 				h = mws[i](h)
 			}
 		}
+	}
+	if a.cfg.MaintenanceBarrier != nil {
+		h = a.cfg.MaintenanceBarrier.HTTPMiddleware(h)
 	}
 	return httpkit.RequestIDMiddleware(securityHeaders(a.wrapWave1Security(h)))
 }
@@ -497,6 +545,26 @@ func (a *API) AuthorizeRequest(w http.ResponseWriter, r *http.Request, resource,
 
 func (a *API) AuditMutation(w http.ResponseWriter, r *http.Request, user *store.User, fn http.HandlerFunc) {
 	a.auditMutation(w, r, user, fn)
+}
+
+// RecordSystemAudit records a structured high-risk control-plane audit event
+// routed through Wave 1 AuditService (including EE hash-chain & SIEM sinks).
+func (a *API) RecordSystemAudit(ctx context.Context, actor, action, target string, meta map[string]any) {
+	if a == nil {
+		return
+	}
+	if w1 := a.ensureWave1(); w1 != nil && w1.auditSvc != nil {
+		_ = w1.auditSvc.Record(ctx, auditdomain.AuditEvent{
+			OrgID:      "default",
+			Username:   actor,
+			Action:     action,
+			Target:     target,
+			Module:     "system_upgrade",
+			HTTPStatus: 200,
+			Outcome:    "response_recorded",
+			Metadata:   meta,
+		})
+	}
 }
 
 // EvaluateChangeGate evaluates a high-risk operation against the active ChangeGate.

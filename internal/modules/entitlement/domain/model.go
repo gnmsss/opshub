@@ -278,6 +278,8 @@ type PublicBootstrap struct {
 	DefaultTheme          string                       `json:"default_theme"`
 	AuthProviders         []string                     `json:"auth_providers"`
 	ExternalAuthProviders []extension.AuthProviderInfo `json:"external_auth_providers,omitempty"`
+	SetupRequired         bool                         `json:"setup_required"`
+	SupportedDBDrivers    []string                     `json:"supported_db_drivers"`
 	LogoSVG               string                       `json:"logo_svg,omitempty"`
 	LoginTitle            string                       `json:"login_title,omitempty"`
 	LoginFooter           string                       `json:"login_footer,omitempty"`

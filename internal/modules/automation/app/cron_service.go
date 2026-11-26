@@ -20,6 +20,7 @@ import (
 	"opshub/internal/modules/automation/domain"
 	nodedomain "opshub/internal/modules/node/domain"
 	"opshub/internal/platform/eventbus"
+	"opshub/internal/platform/extension"
 )
 
 // CronCreateInput defines parameters for creating a scheduled task.
@@ -71,6 +72,7 @@ type CronService struct {
 	runMu   sync.Mutex
 	running map[string]bool
 	wg      sync.WaitGroup
+	drainer extension.LoopDrainer
 }
 
 // CronServiceOption customizes CronService construction.
@@ -406,11 +408,44 @@ func (s *CronService) ListExecutions(ctx context.Context, orgID, jobID string, p
 	}, nil
 }
 
+// PauseAndDrain pauses cron scheduler ticks and waits for all in-flight executions to drain.
+func (s *CronService) PauseAndDrain(ctx context.Context) error {
+	if s == nil {
+		return nil
+	}
+	if err := s.drainer.PauseAndDrain(ctx); err != nil {
+		return err
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.wg.Wait()
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		// [R2-P1-1] Restore paused=false on timeout so cron scheduler never freezes permanently.
+		s.drainer.Resume()
+		return ctx.Err()
+	}
+}
+
+// Resume lifts the maintenance pause on cron scheduler ticks.
+func (s *CronService) Resume() {
+	if s == nil {
+		return
+	}
+	s.drainer.Resume()
+}
+
 // Start runs the background cron scheduler loop until ctx is canceled.
 func (s *CronService) Start(ctx context.Context) {
 	_ = s.repo.FailStaleRunningExecutions(ctx, s.now().UTC().Unix(), "control plane restarted while cron task was running")
 	s.log.Info("cron scheduler started", "tick_interval", s.tickInterval.String())
-	s.Tick(ctx, s.now())
+	s.drainer.RunTick(func() {
+		s.Tick(ctx, s.now())
+	})
 	ticker := time.NewTicker(s.tickInterval)
 	defer ticker.Stop()
 
@@ -420,7 +455,9 @@ func (s *CronService) Start(ctx context.Context) {
 			s.wg.Wait()
 			return
 		case <-ticker.C:
-			s.Tick(ctx, s.now())
+			s.drainer.RunTick(func() {
+				s.Tick(ctx, s.now())
+			})
 		}
 	}
 }

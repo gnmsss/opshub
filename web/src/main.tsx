@@ -27,6 +27,7 @@ const AlertsPage = lazy(() => import('./pages/Alerts'))
 const GovernancePage = lazy(() => import('./pages/Governance'))
 const AuditPage = lazy(() => import('./pages/Audit'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
+const SetupPage = lazy(() => import('./pages/Setup'))
 
 dayjs.extend(relativeTime)
 dayjs.locale('zh-cn')
@@ -34,6 +35,7 @@ dayjs.locale('zh-cn')
 const withSuspense = (node: React.ReactNode) => <Suspense fallback={<Spin />}>{node}</Suspense>
 
 const router = createBrowserRouter([
+  { path: '/setup', element: withSuspense(<SetupPage />) },
   { path: '/login', element: <LoginPage /> },
   {
     path: '/',

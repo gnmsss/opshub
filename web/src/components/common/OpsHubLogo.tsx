@@ -37,6 +37,7 @@ export default function OpsHubLogo({
         alignItems: 'center',
         gap: 9,
         minWidth: 0,
+        maxWidth: '100%',
         userSelect: 'none',
       }}
     >
@@ -97,14 +98,18 @@ export default function OpsHubLogo({
       )}
 
       {!collapsed && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
           <span
+            title={brandName}
             style={{
               color: wordmarkColor,
               fontSize: Math.max(15, Math.round(size * 0.57)),
               fontWeight: 800,
               letterSpacing: '-0.03em',
-              lineHeight: 1,
+              lineHeight: 1.15,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
             }}
           >
@@ -120,6 +125,7 @@ export default function OpsHubLogo({
           {shouldShowEdition && (
             <span
               style={{
+                flexShrink: 0,
                 fontSize: 10,
                 fontWeight: 800,
                 letterSpacing: '0.04em',

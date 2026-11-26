@@ -28,6 +28,8 @@ export interface PublicBootstrap {
   default_theme: DefaultThemeSetting
   auth_providers: string[]
   external_auth_providers?: ExternalAuthProvider[]
+  setup_required?: boolean
+  supported_db_drivers?: string[]
   logo_svg?: string
   login_title?: string
   login_slogan?: string
@@ -134,6 +136,8 @@ export const DEFAULT_PUBLIC_BOOTSTRAP: PublicBootstrap = {
   default_theme: 'dark',
   auth_providers: ['local'],
   external_auth_providers: [],
+  setup_required: false,
+  supported_db_drivers: ['sqlite', 'postgres'],
 }
 
 export const DEFAULT_CE_FEATURES: SystemFeatures = {
@@ -249,6 +253,14 @@ export function isConflictError(err: unknown): boolean {
 
 export function isAgentReconnectingError(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 503 || err.code === 'AGENT_RECONNECTING')
+}
+
+export function isSetupRequiredError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'SETUP_REQUIRED'
+}
+
+export function isSystemUpgradingError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'SYSTEM_UPGRADING'
 }
 
 function isValidTheme(v: unknown): v is DefaultThemeSetting {

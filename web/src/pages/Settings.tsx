@@ -43,6 +43,7 @@ import FieldHint from '../components/common/FieldHint'
 import IncidentBanner from '../components/common/IncidentBanner'
 import PageHeader from '../components/common/PageHeader'
 import StatusPill from '../components/common/StatusPill'
+import SystemUpgradePanel from '../components/settings/SystemUpgradePanel'
 import { useCapabilities } from '../contexts/CapabilitiesContext'
 import { formatQuotaLimit, isQuotaExceededError, isUnlimitedLimit } from '../services/capabilities'
 import {
@@ -218,6 +219,29 @@ export default function SettingsPage() {
       }
       await refresh()
       message.success('系统基础设置已保存并同步生效')
+    } catch {
+      // handled globally
+    } finally {
+      setGeneralSaving(false)
+    }
+  }
+
+  const handleToggleCheckUpdates = async (enabled: boolean) => {
+    setGeneralSaving(true)
+    try {
+      const base = systemSettings
+      const updated = await wave2Api.updateSystemSettings({
+        panel_name: base?.panel_name || 'OpsHub',
+        timezone: base?.timezone || 'Asia/Shanghai',
+        language: base?.language || 'zh-CN',
+        default_theme: base?.default_theme || preference,
+        metrics_retention_days: base?.metrics_retention_days || 30,
+        audit_retention_days: base?.audit_retention_days || 90,
+        check_updates_enabled: enabled,
+      })
+      setSystemSettings(updated)
+      generalForm.setFieldValue('check_updates_enabled', Boolean(updated.check_updates_enabled))
+      message.success(enabled ? '已开启自动检查新版本（仅只读检测）' : '已关闭自动检查新版本')
     } catch {
       // handled globally
     } finally {
@@ -826,7 +850,7 @@ export default function SettingsPage() {
               key: 'license',
               label: (
                 <Flex align="center" gap={6}>
-                  <span>版本与授权 License</span>
+                  <span>版本、更新与授权</span>
                   <StatusPill tone={isEE ? 'ee' : 'ok'} dot={false} label={isEE ? 'EE' : 'CE'} />
                 </Flex>
               ),
@@ -942,6 +966,15 @@ export default function SettingsPage() {
                       </Card>
                     </Col>
                   </Row>
+
+                  <SystemUpgradePanel
+                    edition={capabilities.edition}
+                    actorRole={capabilities.actor.role}
+                    actorPermissions={capabilities.actor.permissions}
+                    checkUpdatesEnabled={Boolean(systemSettings?.check_updates_enabled ?? true)}
+                    savingCheckUpdates={generalSaving}
+                    onToggleCheckUpdates={handleToggleCheckUpdates}
+                  />
 
                   <Card size="small" title="CE 社区版与 EE 企业版能力对照">
                     <Table

@@ -198,7 +198,27 @@ func (m *Manager) renewDue(ctx context.Context, now func() time.Time, reachable 
 
 // RenewLoop runs RenewDue shortly after start and then every 6 hours.
 func (m *Manager) RenewLoop(ctx context.Context) {
-	renewLoop(ctx, m.RenewDue)
+	renewLoop(ctx, func(rctx context.Context) {
+		m.renewDrainer.RunTick(func() {
+			m.RenewDue(rctx)
+		})
+	})
+}
+
+// PauseAndDrain pauses ACME renewal ticks and waits for any in-flight renewal to finish.
+func (m *Manager) PauseAndDrain(ctx context.Context) error {
+	if m == nil {
+		return nil
+	}
+	return m.renewDrainer.PauseAndDrain(ctx)
+}
+
+// Resume resumes ACME renewal ticks after a maintenance barrier is lifted.
+func (m *Manager) Resume() {
+	if m == nil {
+		return
+	}
+	m.renewDrainer.Resume()
 }
 
 func renewLoop(ctx context.Context, run func(context.Context)) {
