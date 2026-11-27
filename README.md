@@ -59,7 +59,27 @@
 - **Control Plane & Managed Servers**: Ubuntu 22.04 / 24.04 LTS, Debian 12, Rocky Linux 9 / AlmaLinux 9 / RHEL 9 family (`linux/amd64`, `linux/arm64`)
 - **Browsers**: Latest stable Chrome, Edge, Safari, or Firefox
 
-### Option 1: Official Release Package (Recommended)
+### Option 1: One-Click Bootstrap Installer (Recommended)
+
+Install OpsHub Community Edition with a single command on `linux/amd64` or `linux/arm64` (`systemd`; Ubuntu 20.04/22.04/24.04, Debian 11/12, Rocky Linux 8/9). No Go toolchain is required: `install.sh` verifies the exact raw bytes of `manifest.json` against the hardcoded production CE Ed25519 release public key (SHA-256 fingerprint `56c8ab7a67382b2813f4ade428e2bfbfd9f95fb3f659eb0f59c91d8315c67310`) before downloading and verifying the release archive. See [deploy/INSTALL_BOOTSTRAP_DESIGN.md](./deploy/INSTALL_BOOTSTRAP_DESIGN.md) for the full security model and options.
+
+```bash
+# Default install: listens on :8080 and prints the Web /setup URL & one-time Setup Token
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
+
+# Automatic HTTPS via Let's Encrypt (requires ports 80 and 443 and DNS pointing to this host)
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
+
+# Pin a specific stable release version or custom listen/data options
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.0 --listen :8080 --data /var/lib/opshub
+
+# Optional HTTPS mirror replacing https://github.com/
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --mirror https://mirror.example.com
+```
+
+> **Existing-instance upgrade guard**: `install.sh` only permits fresh installs or same-version idempotent reinstalls. If a different version is already installed, it refuses to overwrite in place and directs you to **Settings → Version, Updates & License** in the Web console for protected upgrades with consistent backups and automatic rollback.
+
+### Option 2: Official Release Package (Manual / Air-Gapped)
 
 Download the release archive and `.sha256` checksum for your architecture from [GitHub Releases](https://github.com/gnmsss/opshub/releases):
 
@@ -83,7 +103,7 @@ sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 
 Upon first installation, `install-server.sh` locks down directory permissions and prints the console URL together with a one-time setup token for the **Web `/setup` initialization wizard** (where you select SQLite WAL or external PostgreSQL, set your initial `admin` account, and generate `/var/lib/opshub/config.yaml`; headless installations can also pre-seed `config.yaml` or reset passwords anytime via `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub`). After signing in, open **Servers → Add Server** to generate a one-time mTLS agent install command and onboard target Linux hosts in seconds, or open **Settings → Version, Updates & License** to check for signed releases or upload offline upgrade bundles.
 
-### Option 2: Build from Source
+### Option 3: Build from Source
 
 Prerequisites: Go `1.26+` (project targets `1.26.5`), Node.js `22+` with `pnpm` (`corepack enable`).
 

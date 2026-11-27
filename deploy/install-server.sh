@@ -478,6 +478,51 @@ is_setup_required() {
   return 1
 }
 
+format_url_host() {
+  local h="$1"
+  case "$h" in
+    \[*\]) echo "$h" ;;
+    *:*)   echo "[$h]" ;;
+    *)     echo "$h" ;;
+  esac
+}
+
+resolve_display_host() {
+  if [ -n "${OPSHUB_DISPLAY_HOST:-}" ]; then
+    format_url_host "$OPSHUB_DISPLAY_HOST"
+    return 0
+  fi
+  local addr="$LISTEN" host=""
+  case "$addr" in
+    \[*\]:*)
+      host="${addr%%]:*}"
+      host="${host#\[}"
+      ;;
+    *:*)
+      host="${addr%:*}"
+      ;;
+  esac
+  case "$host" in
+    ""|"0.0.0.0"|"*"|"::")
+      local detected=""
+      if command -v ip >/dev/null 2>&1; then
+        detected="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true)"
+      fi
+      if [ -z "$detected" ] && command -v hostname >/dev/null 2>&1; then
+        detected="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+      fi
+      if [ -n "$detected" ]; then
+        format_url_host "$detected"
+      else
+        echo "<this-server-ip>"
+      fi
+      ;;
+    *)
+      format_url_host "$host"
+      ;;
+  esac
+}
+
 wait_for_server_ready
 tighten_db_permissions
 
@@ -485,7 +530,8 @@ if [ -n "$DOMAIN" ]; then
   BASE_URL="https://$DOMAIN"
 else
   URL_SCHEME="$(resolve_listen_scheme)"
-  BASE_URL="${URL_SCHEME}://<this-server-ip>:${PROBE_PORT}"
+  DISPLAY_HOST="$(resolve_display_host)"
+  BASE_URL="${URL_SCHEME}://${DISPLAY_HOST}:${PROBE_PORT}"
 fi
 
 if is_setup_required; then

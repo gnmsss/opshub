@@ -59,7 +59,27 @@
 - **控制面与受管服务器**：Ubuntu 22.04 / 24.04 LTS、Debian 12、Rocky Linux 9 / AlmaLinux 9 / RHEL 9 系（`linux/amd64`、`linux/arm64`）
 - **浏览器**：Chrome / Edge / Safari / Firefox 最新稳定版
 
-### 方式一：使用官方离线安装包部署（推荐）
+### 方式一：一条命令安装社区版（推荐）
+
+在 `linux/amd64` 或 `linux/arm64`（`systemd`：Ubuntu 20.04/22.04/24.04、Debian 11/12、Rocky Linux 8/9）上执行一条命令即可完成安装，无需安装 Go。`install.sh` 内置正式 CE Release PureEd25519 公钥（SHA-256 指纹 `56c8ab7a67382b2813f4ade428e2bfbfd9f95fb3f659eb0f59c91d8315c67310`），先校验 `manifest.json` 原始字节签名再校验压缩包大小与 SHA-256。详细安全模型与参数说明见 [deploy/INSTALL_BOOTSTRAP_DESIGN.md](./deploy/INSTALL_BOOTSTRAP_DESIGN.md)。
+
+```bash
+# 零参数默认安装：监听 :8080，启动后打印本机 Web /setup 访问地址与一次性 Setup Token
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
+
+# 自动 HTTPS（Let's Encrypt，需开放 80 与 443 端口且域名已解析到本机）
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
+
+# 指定稳定版本或自定义监听地址 / 数据目录
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.0 --listen :8080 --data /var/lib/opshub
+
+# 可选：指定 HTTPS 镜像源（替换 https://github.com/）
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --mirror https://mirror.example.com
+```
+
+> **已有实例升级保护**：`install.sh` 仅允许全新安装或同版本幂等重装；若本机已安装不同版本，脚本会直接拦截并引导登录 Web 控制台 **「系统设置 → 版本、更新与授权」** 执行带一致性备份与自动回滚的受保护升级。
+
+### 方式二：使用官方离线安装包部署
 
 从 [GitHub Releases](https://github.com/gnmsss/opshub/releases) 下载对应架构的压缩包与 `.sha256` 校验文件：
 
@@ -83,7 +103,7 @@ sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 
 首次安装完成后，脚本会自动收紧数据目录权限，并输出控制面访问地址与一次性 **Web `/setup` 初始化向导**令牌（在浏览器中选择内置 SQLite WAL 或外置 PostgreSQL、设置初始 `admin` 账号并自动生成 `/var/lib/opshub/config.yaml`；后续随时可执行 `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub` 重置密码）。登录 Web 控制台后，可在 **「服务器 → 添加服务器」** 生成一次性 mTLS 安装命令秒级纳管目标主机，或在 **「系统设置 → 版本、更新与授权」** 中进行在线/离线签名升级。
 
-### 方式二：从源码自行构建
+### 方式三：从源码自行构建
 
 前置依赖：Go `1.26+`（仓库目标版本 `1.26.5`）、Node.js `22+`（含 `pnpm`，可通过 `corepack enable` 启用）。
 

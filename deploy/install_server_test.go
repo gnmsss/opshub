@@ -311,3 +311,55 @@ ExecStart=/usr/local/bin/opshub-server --data /var/lib/opshub --listen :8080 --t
 		t.Fatalf("expected --resolve SNI probe respecting --listen port, got:\n%s", string(curlArgs))
 	}
 }
+
+func TestInstallServerIPv6DisplayHostBracketed(t *testing.T) {
+	h := newInstallHarness(t, `{"brand_name":"OpsHub","edition":"ce","default_theme":"dark","auth_providers":["local"],"setup_required":true,"supported_db_drivers":["sqlite","postgres"]}`)
+	if err := os.MkdirAll(h.dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	wantToken := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+	if err := os.WriteFile(filepath.Join(h.dataDir, "setup.token"), []byte(wantToken+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an IPv6-only host: `ip -4 route get` returns nothing; `hostname -I` returns a bare IPv6 address.
+	if err := os.WriteFile(filepath.Join(h.mockBinDir, "ip"), []byte("#!/usr/bin/env bash\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.mockBinDir, "hostname"), []byte("#!/usr/bin/env bash\necho '2001:db8::1'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Mock curl so --listen :8080 succeeds without binding port 8080 on the host.
+	if err := os.WriteFile(filepath.Join(h.mockBinDir, "curl"), []byte("#!/usr/bin/env bash\necho '{\"setup_required\":true}'\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.Command("bash",
+		filepath.Join(h.releaseDir, "install-server.sh"),
+		"--listen", ":8080",
+		"--data", h.dataDir,
+	)
+	cmd.Dir = h.releaseDir
+	cmd.Env = append(os.Environ(),
+		"PATH="+h.mockBinDir+":"+os.Getenv("PATH"),
+		"OPSHUB_BIN="+h.binPath,
+		"OPSHUB_UNIT="+h.unitPath,
+		"OPSHUB_ENV_DIR="+h.envDir,
+		"OPSHUB_ENV_FILE="+h.envFile,
+		"OPSHUB_READY_TIMEOUT=5",
+	)
+	outBytes, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("IPv6 install-server.sh failed: %v\noutput:\n%s", err, string(outBytes))
+	}
+	out := string(outBytes)
+	if !strings.Contains(out, "http://[2001:db8::1]:8080/setup") {
+		t.Fatalf("expected bracketed IPv6 Setup URL, got:\n%s", out)
+	}
+	if strings.Contains(out, "http://2001:db8::1:8080") {
+		t.Fatalf("malformed unbracketed IPv6 URL found in output:\n%s", out)
+	}
+	if !strings.Contains(out, "Setup Token: "+wantToken) {
+		t.Fatalf("expected Setup Token in output:\n%s", out)
+	}
+}
