@@ -34,7 +34,7 @@
 - **Websites, SSL Certificates & Compilation-Free Multi-Language Runtimes**:
   - Manages both Docker-based and native host Nginx deployments with an online configuration editor featuring automatic **`nginx -t` pre-flight validation and rollback** on syntax errors, built-in rewrite presets, and real-time `tail -f` log streaming.
   - Automated Let's Encrypt **HTTP-01** and **DNS-01 wildcard certificates** (Alibaba Cloud DNS, Tencent Cloud DNSPod, Cloudflare) with scheduled renewal and live TLS handshake inspection.
-  - **Compilation-free hybrid multi-language runtimes**: multi-version PHP (pre-built multi-version FPM container images plus takeover of native distro-packaged FPM), Node.js LTS, Python (`uv`-managed isolated versions + `venv`), and Java (Eclipse Temurin JDK), all managed under `systemd` with host application directories directly visible to file management and backups.
+  - **Managed runtimes** for PHP-FPM, Node.js, Python and Java. An instance can select a version from the runtime catalog below.
 - **Full-Stack Containers, Databases & App Store**:
   - Cross-host Docker container lifecycle management, visual single-container creation, online `docker-compose.yml` authoring/editing with stop-and-retain support, streaming image pulls, networks, volumes, and private registry management.
   - **30+ built-in App Store templates** with a dedicated Installed Apps inventory.
@@ -52,86 +52,111 @@
 
 ---
 
+### In preparation for v2.1.2
+
+The server views show separate public and private IP addresses. A v2.1.2 Agent reports a verified public interface address or one from cloud instance metadata. The public column shows `-` when no public observation is available. Private NAT and loopback addresses are excluded from the public column. A trusted public connection source for an older Agent is labeled separately.
+
+**Websites & SSL Certificates** will list existing host Nginx domains, HTTP reverse-proxy routes, layer-4 `stream` and SNI listeners, and public leaf certificates with their expiry dates. The discovered inventory and sanitized previews are read-only. Configuration editing applies to OpsHub-managed sites.
+
+---
+
 ## Quick Start
 
-### Supported Environments
+### Install the CE Control Plane
 
-- **Control Plane & Managed Servers**: Ubuntu 22.04 / 24.04 LTS, Debian 12, Rocky Linux 9 / AlmaLinux 9 / RHEL 9 family (`linux/amd64`, `linux/arm64`)
-- **Browsers**: Latest stable Chrome, Edge, Safari, or Firefox
-
-### Option 1: One-Click Bootstrap Installer (Recommended)
-
-Install OpsHub Community Edition with a single command on `linux/amd64` or `linux/arm64` (`systemd`; Ubuntu 20.04/22.04/24.04, Debian 11/12, Rocky Linux 8/9). No Go toolchain is required: `install.sh` verifies the exact raw bytes of `manifest.json` against the hardcoded production CE Ed25519 release public key (SHA-256 fingerprint `56c8ab7a67382b2813f4ade428e2bfbfd9f95fb3f659eb0f59c91d8315c67310`) before downloading and verifying the release archive. See [deploy/INSTALL_BOOTSTRAP_DESIGN.md](./deploy/INSTALL_BOOTSTRAP_DESIGN.md) for the full security model and options.
+Run the following on the Linux server that will host the Web console. The bootstrap requires `systemd` and Linux `amd64` or `arm64`. Its target distributions include Ubuntu 20.04/22.04/24.04, Debian 11/12, and Rocky Linux 8/9. Use `curl` or `wget`, standard archive and checksum tools, and OpenSSL with Ed25519 `-rawin` support or Python 3 with `cryptography`. The bootstrap verifies the signed release manifest and archive. [Installer verification and options](./deploy/INSTALL_BOOTSTRAP_DESIGN.md)
 
 ```bash
-# Default install: listens on :8080 and prints the Web /setup URL & one-time Setup Token
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
-
-# Automatic HTTPS via Let's Encrypt (requires ports 80 and 443 and DNS pointing to this host)
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
-
-# Pin a specific stable release version or custom listen/data options
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.0 --listen :8080 --data /var/lib/opshub
-
-# Optional HTTPS mirror replacing https://github.com/
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --mirror https://mirror.example.com
 ```
 
-> **Existing-instance upgrade guard**: `install.sh` only permits fresh installs or same-version idempotent reinstalls. If a different version is already installed, it refuses to overwrite in place and directs you to **Settings → Version, Updates & License** in the Web console for protected upgrades with consistent backups and automatic rollback.
-
-### Option 2: Official Release Package (Manual / Air-Gapped)
-
-Download the release archive and `.sha256` checksum for your architecture from [GitHub Releases](https://github.com/gnmsss/opshub/releases):
+The default installation selects the latest signed stable CE release and listens on HTTP port `8080`. Use `--domain` for Let's Encrypt HTTPS once DNS points at the host and ports 80 and 443 are open.
 
 ```bash
-# 1. Verify archive integrity (linux/amd64 example)
-sha256sum -c opshub-v2.1.0-linux-amd64.tar.gz.sha256
+# Install with automatic HTTPS.
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
 
-# 2. Extract the release package
-tar -xzf opshub-v2.1.0-linux-amd64.tar.gz
-cd opshub-v2.1.0-linux-amd64
+# Pin a published release and choose a data directory.
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.1 --listen :8080 --data /srv/opshub
 
-# 3. Install as a systemd service (requires root; choose HTTPS or HTTP mode)
-# Automatic HTTPS via Let's Encrypt (opens ports 80 and 443):
-sudo ./install-server.sh --domain ops.example.com
+# Pass the version to the privileged installer through its environment.
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.1 bash
+```
 
-# Or plain HTTP (for evaluation or behind your own reverse proxy):
+The installer also accepts `--mirror https://mirror.example.com` or `OPSHUB_GITHUB_MIRROR` to replace the GitHub download base with an HTTPS mirror. Pass environment values on the `sudo env … bash` side of the pipe. For your own TLS certificate with `--listen`, set `OPSHUB_TLS_CERT` and `OPSHUB_TLS_KEY` in the server's systemd environment.
+
+### Initialize the Web Console
+
+Open the `/setup` URL printed by the installer and enter the separately printed one-time Setup Token. Use a current Chrome, Edge, Safari, or Firefox browser. If a wildcard listener prints a host placeholder, substitute the server address your browser can reach. While setup is pending, a local administrator can read the token with `sudo cat /var/lib/opshub/setup.token`. The systemd install defaults to `/var/lib/opshub`. With `--data`, use `setup.token` in your chosen directory instead.
+
+Choose local SQLite or external PostgreSQL, then create the initial administrator. Setup writes `config.yaml` in the same data directory and consumes the token. If you start `opshub-server` directly from the source build below, the command uses `./data`.
+
+### Connect a Managed Server
+
+The control plane hosts the console. Each managed server runs an Agent that connects outbound to the control plane and uses a mutual-TLS tunnel. In the console, open **Servers → Add Server**, generate the one-time enrollment command, and run that command on the managed server. The command uses the control plane's own `/install.sh` and verifies the matching Agent binary checksum. It uses a separate token from the Setup Token. The Agent installer saves its registration in `/etc/opshub/agent.json`.
+
+For a server without Internet access, transfer the matching Agent binary and its checksum from the release package's `agents/` directory. The Agent still needs a route to the control plane for registration and ongoing operation. Use the enrollment token from the console with the manual registration commands below.
+
+### Install Offline or Upgrade an Existing Installation
+
+For a **fresh offline installation**, download the archive and its `.sha256` sidecar from the [CE releases page](https://github.com/gnmsss/opshub/releases). Transfer the files and verify both the archive and the extracted files before invoking the service installer. This example uses the published v2.1.1 amd64 package.
+
+```bash
+archive=opshub-offline-v2.1.1-linux-amd64.tar.gz
+sha256sum -c "$archive.sha256"
+tar -xzf "$archive"
+cd "${archive%.tar.gz}"
+sha256sum -c SHA256SUMS
 sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 ```
 
-> **Bring-your-own TLS certificate**: When deploying with `--listen`, you can configure `OPSHUB_TLS_CERT` and `OPSHUB_TLS_KEY` via a systemd override (`systemctl edit opshub-server`), or pass `--tls-cert` and `--tls-key` directly when launching `opshub-server`.
+The bootstrap supports fresh installs and same-version CE reinstalls with the existing data preserved. For a version change, open **Settings → Version, Updates & License** and choose the online upgrade or upload the matching archive, `manifest.json`, and `manifest.json.sig`. Verify the release's minimum source version and migration notes before upgrading, and keep a consistent backup of the control-plane data directory and database. The upgrade flow takes its own pre-switch snapshot and can roll back when the new process fails its health check. [Release acceptance](./docs/RELEASE-ACCEPTANCE.md) · [Backup verification](./docs/LEGACY-BACKUP-VERIFY.md)
 
-Upon first installation, `install-server.sh` locks down directory permissions and prints the console URL together with a one-time setup token for the **Web `/setup` initialization wizard** (where you select SQLite WAL or external PostgreSQL, set your initial `admin` account, and generate `/var/lib/opshub/config.yaml`; headless installations can also pre-seed `config.yaml` or reset passwords anytime via `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub`). After signing in, open **Servers → Add Server** to generate a one-time mTLS agent install command and onboard target Linux hosts in seconds, or open **Settings → Version, Updates & License** to check for signed releases or upload offline upgrade bundles.
+### Build from Source
 
-### Option 3: Build from Source
-
-Prerequisites: Go `1.26+` (project targets `1.26.5`), Node.js `22+` with `pnpm` (`corepack enable`).
+Use Go 1.26.5 and Node.js 22.12 or newer with pnpm via Corepack.
 
 ```bash
-# 1. Build embedded frontend static assets
 cd web
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
 cd ..
 
-# 2. Compile static single binaries (opshub-server embeds web/dist)
 CGO_ENABLED=0 go build -trimpath -o bin/opshub-server ./cmd/server
 CGO_ENABLED=0 go build -trimpath -o bin/opshub-agent ./cmd/agent
-
-# 3. Start the control plane locally (`serve` is the default subcommand)
 ./bin/opshub-server serve --listen :8080 --data ./data
 ```
 
-Common server & agent CLI commands:
+To reset the administrator password for that data directory:
 
 ```bash
-# Reset admin password
 ./bin/opshub-server reset-password --data ./data --username admin
-
-# Register and run an agent manually
-./bin/opshub-agent register --server https://ops.example.com --token <ONE_TIME_TOKEN>
-./bin/opshub-agent run
 ```
+
+To register a manually transferred or built Agent, run the following from a Bash shell on the managed host, using the binary's local path. Enter only the Agent enrollment token generated in the console.
+
+```bash
+read -rsp 'Agent enrollment token: ' OPSHUB_ENROLLMENT_TOKEN
+printf '\n'
+./bin/opshub-agent register --server https://ops.example.com --token "$OPSHUB_ENROLLMENT_TOKEN" --config ./agent.json
+unset OPSHUB_ENROLLMENT_TOKEN
+./bin/opshub-agent run --config ./agent.json
+```
+
+## Managed Runtime Catalog
+
+| Runtime | Versions listed in the console | Installation modes |
+|---|---|---|
+| PHP-FPM | 7.4, 8.1, 8.2, 8.3, 8.4 | Docker FPM images and adoption of an existing host FPM service |
+| Node.js | 18, 20, 22 | Docker images and prepared native binaries |
+| Python | 3.10, 3.11, 3.12, 3.13 | Docker images and native Python via `uv`, with project virtual environments |
+| Java | 8, 11, 17, 21 | Docker Eclipse Temurin images and prepared native Temurin binaries |
+
+The catalog supports selecting runtime versions for managed instances. Availability and multi-version deployment depend on the host's packages or images, architecture, and instance ports. PHP management covers FPM and its `php.ini`. Configure command-line PHP and Composer separately for your application.
+
+Upstream maintenance as of 2026-11-28. PHP 7.4 and 8.1 are end of life, 8.2 and 8.3 receive security fixes, and 8.4 is in active support. Node.js 18 and 20 are end of life, while 22 is in Maintenance LTS. Python 3.10 is end of life, and 3.11 through 3.13 receive security fixes. Temurin 8, 11, 17, and 21 are LTS branches. [PHP support](https://www.php.net/supported-versions.php) · [PHP end-of-life branches](https://www.php.net/eol.php) · [Node.js schedule](https://github.com/nodejs/Release) · [Python](https://devguide.python.org/versions/) · [Eclipse Temurin](https://adoptium.net/support/)
+
+A tested matrix is pending for additional legacy versions, installation sources and architectures, side-by-side operation, and app-specific switching and rollback.
 
 ---
 

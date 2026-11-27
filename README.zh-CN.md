@@ -34,7 +34,7 @@
 - **网站管理、SSL 证书与免编译多语言运行环境**：
   - 支持 Docker Nginx 与宿主机原生 Nginx 托管，内置在线配置编辑（保存前自动执行 **`nginx -t` 预检，语法错误自动回滚**不破坏线上配置）、常用伪静态规则与实时 `tail -f` 日志流。
   - 支持 Let's Encrypt **HTTP-01** 与 **DNS-01 通配符证书**（阿里云 DNS / 腾讯云 DNSPod / Cloudflare）自动签发续期与线上 TLS 握手巡检。
-  - **免编译混合多语言运行环境**：PHP 多版本（预置多版本 FPM 标准容器镜像 + 接管宿主机系统包源原生 FPM）、Node.js LTS、Python（`uv` 独立版本 + `venv`）、Java（Eclipse Temurin JDK）统一由 `systemd` 守护托管，宿主机业务代码目录对文件管理与备份完全透明。
+  - **托管运行环境**包括 PHP-FPM、Node.js、Python 和 Java。每个实例可使用下方目录列出的版本。
 - **全栈容器、数据库与应用商店**：
   - 跨主机容器全生命周期管理、可视化新建单容器、Compose 在线新建/编辑 `docker-compose.yml` 与停机留存、镜像流式拉取、网络/数据卷与私有 Registry 管理。
   - 内置 **30+ 常用应用商店模板**与独立「已安装应用」台账。
@@ -52,86 +52,111 @@
 
 ---
 
+### v2.1.2 发布准备中
+
+主机页面分列展示公网与内网 IP。v2.1.2 Agent 从经过校验的网卡地址或云实例元数据获取公网地址，缺少公网观测时显示 `-`。NAT 内网地址和回环地址不进入公网列。旧版 Agent 的受信公网连接来源会单独标记。
+
+**「网站与 SSL 证书」**将列出宿主机已有 Nginx 域名、HTTP 反代路由、四层 `stream` 和 SNI 监听，以及公开叶证书与到期时间。发现清单和脱敏配置预览均为只读，配置编辑适用于 OpsHub 托管站点。
+
+---
+
 ## 快速开始
 
-### 支持的系统环境
+### 安装 CE 控制面
 
-- **控制面与受管服务器**：Ubuntu 22.04 / 24.04 LTS、Debian 12、Rocky Linux 9 / AlmaLinux 9 / RHEL 9 系（`linux/amd64`、`linux/arm64`）
-- **浏览器**：Chrome / Edge / Safari / Firefox 最新稳定版
-
-### 方式一：一条命令安装社区版（推荐）
-
-在 `linux/amd64` 或 `linux/arm64`（`systemd`：Ubuntu 20.04/22.04/24.04、Debian 11/12、Rocky Linux 8/9）上执行一条命令即可完成安装，无需安装 Go。`install.sh` 内置正式 CE Release PureEd25519 公钥（SHA-256 指纹 `56c8ab7a67382b2813f4ade428e2bfbfd9f95fb3f659eb0f59c91d8315c67310`），先校验 `manifest.json` 原始字节签名再校验压缩包大小与 SHA-256。详细安全模型与参数说明见 [deploy/INSTALL_BOOTSTRAP_DESIGN.md](./deploy/INSTALL_BOOTSTRAP_DESIGN.md)。
+在运行 Web 控制台的 Linux 主机上执行下方命令。安装脚本要求 `systemd` 和 Linux `amd64` 或 `arm64`，目标发行版包括 Ubuntu 20.04/22.04/24.04、Debian 11/12、Rocky Linux 8/9。需要 `curl` 或 `wget`、常用解包和校验工具，以及支持 Ed25519 `-rawin` 的 OpenSSL 或带 `cryptography` 的 Python 3。脚本会验证发行清单签名及压缩包完整性。[安装脚本校验与参数](./deploy/INSTALL_BOOTSTRAP_DESIGN.md)
 
 ```bash
-# 零参数默认安装：监听 :8080，启动后打印本机 Web /setup 访问地址与一次性 Setup Token
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
-
-# 自动 HTTPS（Let's Encrypt，需开放 80 与 443 端口且域名已解析到本机）
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
-
-# 指定稳定版本或自定义监听地址 / 数据目录
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.0 --listen :8080 --data /var/lib/opshub
-
-# 可选：指定 HTTPS 镜像源（替换 https://github.com/）
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --mirror https://mirror.example.com
 ```
 
-> **已有实例升级保护**：`install.sh` 仅允许全新安装或同版本幂等重装；若本机已安装不同版本，脚本会直接拦截并引导登录 Web 控制台 **「系统设置 → 版本、更新与授权」** 执行带一致性备份与自动回滚的受保护升级。
-
-### 方式二：使用官方离线安装包部署
-
-从 [GitHub Releases](https://github.com/gnmsss/opshub/releases) 下载对应架构的压缩包与 `.sha256` 校验文件：
+默认安装最新已签名的 CE 稳定版，使用 HTTP 监听 `8080` 端口。域名已解析到该主机且开放 80 和 443 端口时，可以用 `--domain` 启用 Let's Encrypt HTTPS。
 
 ```bash
-# 1. 校验安装包完整性（以 linux/amd64 为例）
-sha256sum -c opshub-v2.1.0-linux-amd64.tar.gz.sha256
+# 安装并启用自动 HTTPS。
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
 
-# 2. 解压离线安装包
-tar -xzf opshub-v2.1.0-linux-amd64.tar.gz
-cd opshub-v2.1.0-linux-amd64
+# 指定已发布版本与自定义数据目录。
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.1 --listen :8080 --data /srv/opshub
 
-# 3. 安装为 systemd 服务（需要 root 权限；按需选择 HTTPS 或 HTTP 模式）
-# 自动 HTTPS（Let's Encrypt，监听 80 与 443 端口）：
-sudo ./install-server.sh --domain ops.example.com
+# 通过环境变量将版本传给提权后的安装脚本。
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.1 bash
+```
 
-# 或明文 HTTP（适用于本地评估或前置反向代理）：
+可用 `--mirror https://mirror.example.com` 或 `OPSHUB_GITHUB_MIRROR` 将 GitHub 下载入口替换为 HTTPS 镜像。在管道的 `sudo env … bash` 一侧传递环境变量。使用 `--listen` 并自备 TLS 证书时，在控制面的 systemd 环境中设置 `OPSHUB_TLS_CERT` 和 `OPSHUB_TLS_KEY`。
+
+### 首次初始化 Web 控制台
+
+在最新版 Chrome、Edge、Safari 或 Firefox 中打开安装脚本输出的 `/setup` 地址，并填写单独输出的一次性 Setup Token。若通配监听地址显示主机占位符，请替换成浏览器可访问的服务器地址。尚未完成初始化时，本机管理员可执行 `sudo cat /var/lib/opshub/setup.token` 获取 Token。systemd 安装默认数据目录为 `/var/lib/opshub`。如果传入了 `--data`，请读取所选目录中的 `setup.token`。
+
+选择本地 SQLite 或外置 PostgreSQL，然后创建初始管理员。初始化会在同一数据目录生成 `config.yaml` 并使 Token 失效。按下文从源码启动控制面时，示例使用 `./data`。
+
+### 接入受管服务器
+
+控制面提供 Web 控制台。受管服务器上的 Agent 主动连接控制面，通过 mTLS 隧道通信。在控制台打开 **「服务器 → 添加服务器」**，生成一次性接入命令，并在目标服务器运行。该命令使用控制面自己的 `/install.sh`，并校验对应架构的 Agent 二进制。Agent 接入 Token 与首次初始化的 Setup Token 独立。Agent 安装脚本会将注册配置保存到 `/etc/opshub/agent.json`。
+
+目标主机无法访问互联网时，可从发行包中转移 `agents/` 下对应架构的二进制与校验文件。Agent 注册和持续运行仍需连通控制面。使用控制台生成的接入 Token，按下方命令手动注册。
+
+### 离线安装或升级现有实例
+
+**全新离线安装**时，从 [CE 发行页面](https://github.com/gnmsss/opshub/releases) 下载对应架构的压缩包和 `.sha256` 文件。转移后先核验压缩包及解包文件，再执行服务安装脚本。以下使用已发布的 v2.1.1 amd64 包。
+
+```bash
+archive=opshub-offline-v2.1.1-linux-amd64.tar.gz
+sha256sum -c "$archive.sha256"
+tar -xzf "$archive"
+cd "${archive%.tar.gz}"
+sha256sum -c SHA256SUMS
 sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 ```
 
-> **自带 TLS 证书部署**：使用 `--listen` 模式时，可通过 systemd override（`systemctl edit opshub-server`）配置 `OPSHUB_TLS_CERT` 与 `OPSHUB_TLS_KEY` 环境变量启用自定义 HTTPS 证书，或在直接启动 `opshub-server` 时传入 `--tls-cert` 与 `--tls-key`。
+一键脚本支持全新安装和保留原数据的同版本 CE 重装。变更版本时，进入 **「设置 → 版本、更新与授权」** 执行在线升级，或上传同一发行版的压缩包、`manifest.json` 和 `manifest.json.sig`。升级前核对最低起始版本和迁移说明，并保留控制面数据目录及数据库的一致性备份。升级流程会在切换前生成快照，并可在新进程健康检查失败时回滚。[版本验收](./docs/RELEASE-ACCEPTANCE.md) · [备份核验](./docs/LEGACY-BACKUP-VERIFY.md)
 
-首次安装完成后，脚本会自动收紧数据目录权限，并输出控制面访问地址与一次性 **Web `/setup` 初始化向导**令牌（在浏览器中选择内置 SQLite WAL 或外置 PostgreSQL、设置初始 `admin` 账号并自动生成 `/var/lib/opshub/config.yaml`；后续随时可执行 `sudo /usr/local/bin/opshub-server reset-password --data /var/lib/opshub` 重置密码）。登录 Web 控制台后，可在 **「服务器 → 添加服务器」** 生成一次性 mTLS 安装命令秒级纳管目标主机，或在 **「系统设置 → 版本、更新与授权」** 中进行在线/离线签名升级。
+### 从源码构建
 
-### 方式三：从源码自行构建
-
-前置依赖：Go `1.26+`（仓库目标版本 `1.26.5`）、Node.js `22+`（含 `pnpm`，可通过 `corepack enable` 启用）。
+使用 Go 1.26.5、Node.js 22.12 或更新版本，并通过 Corepack 运行 pnpm。
 
 ```bash
-# 1. 构建内嵌前端静态资源
 cd web
 corepack pnpm install --frozen-lockfile
 corepack pnpm build
 cd ..
 
-# 2. 编译静态单二进制控制面（内嵌 web/dist）与 Agent
 CGO_ENABLED=0 go build -trimpath -o bin/opshub-server ./cmd/server
 CGO_ENABLED=0 go build -trimpath -o bin/opshub-agent ./cmd/agent
-
-# 3. 本地启动控制面（`serve` 为默认子命令）
 ./bin/opshub-server serve --listen :8080 --data ./data
 ```
 
-常用 Server / Agent CLI 命令：
+重置该数据目录的管理员密码时，使用以下命令。
 
 ```bash
-# 重置管理员密码
 ./bin/opshub-server reset-password --data ./data --username admin
-
-# 手动注册并运行 Agent
-./bin/opshub-agent register --server https://ops.example.com --token <ONE_TIME_TOKEN>
-./bin/opshub-agent run
 ```
+
+注册手动转移或编译的 Agent 时，在受管服务器的 Bash 终端执行以下命令，并按实际位置替换二进制路径。输入控制台生成的 Agent 接入 Token。
+
+```bash
+read -rsp 'Agent enrollment token: ' OPSHUB_ENROLLMENT_TOKEN
+printf '\n'
+./bin/opshub-agent register --server https://ops.example.com --token "$OPSHUB_ENROLLMENT_TOKEN" --config ./agent.json
+unset OPSHUB_ENROLLMENT_TOKEN
+./bin/opshub-agent run --config ./agent.json
+```
+
+## 运行环境目录
+
+| 运行环境 | 控制台列出的版本 | 安装方式 |
+|---|---|---|
+| PHP-FPM | 7.4、8.1、8.2、8.3、8.4 | Docker FPM 镜像，或纳入宿主机已有 FPM 服务 |
+| Node.js | 18、20、22 | Docker 镜像，或已准备好的本机二进制 |
+| Python | 3.10、3.11、3.12、3.13 | Docker 镜像，或由 `uv` 安装本机 Python 并使用项目虚拟环境 |
+| Java | 8、11、17、21 | Docker Eclipse Temurin 镜像，或已准备好的本机 Temurin 二进制 |
+
+可为托管实例选择目录内版本。供应情况和多版本部署取决于目标主机的软件包或镜像、架构以及实例端口。PHP 面板功能覆盖 FPM 与 `php.ini`，命令行 PHP 和 Composer 由应用单独配置。
+
+上游维护状态截至 2026-11-28。PHP 7.4、8.1 已停止维护，8.2、8.3 仅接收安全修复，8.4 仍处于活跃支持阶段。Node.js 18、20 已停止维护，22 处于维护期 LTS。Python 3.10 已停止维护，3.11 至 3.13 仅接收安全修复。Temurin 8、11、17、21 属于 LTS 分支。[PHP 支持状态](https://www.php.net/supported-versions.php) · [PHP 停止维护分支](https://www.php.net/eol.php) · [Node.js 发布计划](https://github.com/nodejs/Release) · [Python](https://devguide.python.org/versions/) · [Eclipse Temurin](https://adoptium.net/support/)
+
+更多旧版的兼容范围、可信安装源与架构、多版本共存，以及按应用切换和回滚，仍待实测矩阵确认。
 
 ---
 
