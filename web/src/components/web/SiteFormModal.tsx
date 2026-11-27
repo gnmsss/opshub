@@ -13,13 +13,14 @@ interface Props {
   open: boolean
   site: Site | null // null = create
   currentSite: Site | null // current successful list view; null also covers read uncertainty
+  scopeServerId?: string
   envs: ServerWebEnv[]
   onClose: (saved: boolean) => void
 }
 
 const DEFAULTS = { preserve_host: true, max_body_mb: 50, gzip: true, force_https: false, hsts: false, redirect_code: 301 }
 
-export default function SiteFormModal({ open, site, currentSite, envs, onClose }: Props) {
+export default function SiteFormModal({ open, site, currentSite, envs, scopeServerId = 'all', onClose }: Props) {
   const { message } = App.useApp()
   const [form] = Form.useForm()
   const [action, setAction] = useState<'preview' | 'save' | null>(null)
@@ -41,7 +42,7 @@ export default function SiteFormModal({ open, site, currentSite, envs, onClose }
   const hotlinkEnabled = Form.useWatch(['config', 'hotlink_protection', 'enabled'], form)
   const selectedPresetId = Form.useWatch(['config', 'rewrite_preset'], form)
 
-  const ready = envs.filter((e) => e.env && e.online)
+  const ready = envs.filter((e) => e.env && e.online && (scopeServerId === 'all' || e.server_id === scopeServerId))
 
   useLayoutEffect(() => {
     guard.reset(open, site)
@@ -93,6 +94,7 @@ export default function SiteFormModal({ open, site, currentSite, envs, onClose }
     if (!open) return
     const ctrl = new AbortController()
     void wave2Api.rewritePresets(ctrl.signal).then((list) => {
+      if (ctrl.signal.aborted) return
       setRewritePresets(Array.isArray(list) ? list : [])
     }).catch(() => {})
     return () => ctrl.abort()
@@ -106,6 +108,7 @@ export default function SiteFormModal({ open, site, currentSite, envs, onClose }
     }
     const ctrl = new AbortController()
     void wave2Api.listAppInstances({ server_id: sid }, ctrl.signal).then((list) => {
+      if (ctrl.signal.aborted) return
       setAppInstances(Array.isArray(list) ? list : [])
     }).catch(() => {})
     return () => ctrl.abort()
@@ -129,6 +132,7 @@ export default function SiteFormModal({ open, site, currentSite, envs, onClose }
         return // native form validation, no request
       }
       if (!guard.current(attempt)) return
+      if (scopeServerId !== 'all' && (site?.server_id || v.server_id) !== scopeServerId) return
       if (site) {
         const payload = buildSiteEditPayload(site, v)
         if (mode === 'preview') {

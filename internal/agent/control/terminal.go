@@ -57,12 +57,11 @@ func terminalEnv() []string {
 	add("HOME", homeDir())
 	add("SHELL", loginShell())
 	add("LANG", "C.UTF-8")
-	add("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
 	if u, err := user.Current(); err == nil {
 		add("USER", u.Username)
 		add("LOGNAME", u.Username)
 	}
-	return env
+	return completeExecEnv(env)
 }
 
 func (s *Service) Terminal(stream agentv1.AgentControlService_TerminalServer) error {
@@ -76,12 +75,13 @@ func (s *Service) Terminal(stream agentv1.AgentControlService_TerminalServer) er
 	}
 
 	shell := loginShell()
+	env := terminalEnv()
 	cmd := exec.Command(shell, "-l")
 	if c := start.GetContainer(); c != "" {
 		if !containerRef.MatchString(c) {
 			return status.Error(codes.InvalidArgument, "invalid container reference")
 		}
-		docker, err := exec.LookPath("docker")
+		docker, err := resolveExecutable("docker", "", env)
 		if err != nil {
 			return status.Error(codes.FailedPrecondition, "docker CLI not found on this host")
 		}
@@ -91,7 +91,7 @@ func (s *Service) Terminal(stream agentv1.AgentControlService_TerminalServer) er
 			"sh", "-c", "if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi")
 	}
 	cmd.Dir = homeDir()
-	cmd.Env = terminalEnv()
+	cmd.Env = env
 	ptmx, err := pty.StartWithSize(cmd, winsize(start)) // also makes the shell a session leader
 	if err != nil {
 		return status.Errorf(codes.Internal, "start shell %s: %v", shell, err)

@@ -22,7 +22,7 @@ type EventRepository interface {
 	CreateEvent(ctx context.Context, ev *AlertEvent) (*AlertEvent, error)
 	UpdateEvent(ctx context.Context, ev *AlertEvent) (*AlertEvent, error)
 	ResolveEvent(ctx context.Context, orgID, id string, resolvedAt int64, currentValue float64, lastNotifiedAt int64, deliveryStatus, deliveryError string) (*AlertEvent, error)
-	ActiveAlertCounts(ctx context.Context, orgID string) (ActiveAlertCounts, error)
+	ActiveAlertCounts(ctx context.Context, orgID string, serverIDs ...string) (ActiveAlertCounts, error)
 }
 
 // MultiOrgRuleLister is optionally implemented by RuleRepository backends

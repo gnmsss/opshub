@@ -260,19 +260,21 @@ type UISnapshot struct {
 
 // CapabilitiesSnapshot is the frozen contract for GET /api/system/capabilities.
 type CapabilitiesSnapshot struct {
-	Edition  Edition          `json:"edition"`
-	Version  string           `json:"version"`
-	OrgID    string           `json:"org_id"`
-	Quotas   QuotasSnapshot   `json:"quotas"`
-	Features FeaturesSnapshot `json:"features"`
-	License  LicenseInfo      `json:"license"`
-	Actor    ActorSnapshot    `json:"actor"`
-	UI       UISnapshot       `json:"ui"`
+	BuildEdition Edition          `json:"build_edition"`
+	Edition      Edition          `json:"edition"`
+	Version      string           `json:"version"`
+	OrgID        string           `json:"org_id"`
+	Quotas       QuotasSnapshot   `json:"quotas"`
+	Features     FeaturesSnapshot `json:"features"`
+	License      LicenseInfo      `json:"license"`
+	Actor        ActorSnapshot    `json:"actor"`
+	UI           UISnapshot       `json:"ui"`
 }
 
 // PublicBootstrap is the frozen contract for unauthenticated GET /api/public/bootstrap.
 // It intentionally excludes host counts, seat counts, and license metadata.
 type PublicBootstrap struct {
+	BuildEdition          Edition                      `json:"build_edition"`
 	BrandName             string                       `json:"brand_name"`
 	Edition               Edition                      `json:"edition"`
 	DefaultTheme          string                       `json:"default_theme"`

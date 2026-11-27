@@ -1,3 +1,6 @@
+import { useRequestScope } from '../hooks/useRequestScope'
+import { useScopedModal } from '../hooks/useScopedModal'
+import { scopedWebEnvs } from '../hostScope.mjs'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
@@ -95,17 +98,20 @@ function target(s: Site) {
 }
 
 function LogsModal({ site, onClose }: { site: Site | null; onClose: () => void }) {
+  const reads = useRequestScope(site?.id)
   const [kind, setKind] = useState<'access' | 'error'>('access')
   const [log, setLog] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const load = useCallback(() => {
     if (!site) return
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLog(null)
     webApi
       .logs(site.id, kind)
-      .then((r) => setLog(r.log))
-      .catch((e: Error) => setErr(e.message))
-  }, [site, kind])
+      .then((r) => { if (lease.current()) setLog(r.log) })
+      .catch((e: Error) => { if (lease.current()) setErr(e.message) })
+  }, [site, kind, reads])
   useEffect(load, [load])
   if (!site) return null
   return (
@@ -150,6 +156,7 @@ function SiteConfigModal({
   onClose: () => void
 }) {
   const { message } = App.useApp()
+  const reads = useRequestScope(site?.id)
   const [view, setView] = useState<'live' | 'rendered' | 'diff' | 'revisions'>(initialView)
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<SiteLiveConfigResponse | null>(null)
@@ -161,6 +168,8 @@ function SiteConfigModal({
 
   const loadConfig = useCallback(async () => {
     if (!site) return
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLoading(true)
     setErr(null)
     setFallbackOnly(false)
@@ -169,6 +178,7 @@ function SiteConfigModal({
         wave1Api.siteLiveConfig(site.id).catch(() => null),
         wave2Api.siteRevisions(site.id).catch(() => []),
       ])
+      if (!lease.current()) return
       const revList = Array.isArray(revs) ? revs : []
       setRevisions(revList)
       setSelectedRev((prev) => (prev && revList.some((r) => r.id === prev.id) ? prev : revList[0] ?? null))
@@ -179,6 +189,7 @@ function SiteConfigModal({
         }
       } else {
         const rendered = await webApi.config(site.id)
+        if (!lease.current()) return
         setData({
           site_id: site.id,
           path: '',
@@ -191,11 +202,11 @@ function SiteConfigModal({
         if (initialView !== 'revisions') setView('rendered')
       }
     } catch (e) {
-      setErr((e as Error).message)
+      if (lease.current()) setErr((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [site, initialView])
+  }, [site, initialView, reads])
 
   useEffect(() => {
     setView(initialView)
@@ -466,8 +477,9 @@ function SiteConfigModal({
 }
 
 export default function SitesPage() {
-  const { message, modal } = App.useApp()
-  const { scopeServerId } = useHostScope()
+  const { message } = App.useApp()
+  const { scopeServerId, servers } = useHostScope()
+  const modal = useScopedModal(scopeServerId)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'sites'
   const [sites, setSites] = useState<Site[]>([])
@@ -513,6 +525,23 @@ export default function SitesPage() {
   const [configModal, setConfigModal] = useState<{ site: Site; initialView: 'live' | 'revisions' } | null>(null)
   const [envServer, setEnvServer] = useState<{ id: string; name: string } | null>(null)
   const [job, setJob] = useState<StreamJob | null>(null)
+  const activeHostScope = useRef(scopeServerId)
+  const scopeCurrent = activeHostScope.current === scopeServerId
+  const scopedEnvs = scopedWebEnvs(envs, servers, scopeServerId)
+  const scopedSites = scopeServerId === 'all' ? sites : sites.filter(s => s.server_id === scopeServerId)
+  useLayoutEffect(() => {
+    activeHostScope.current = scopeServerId
+    loadEpoch.current++
+    setEnvServer(null)
+    setEditing(null)
+    currentCertSelection.current = null
+    setCertSite(null)
+    setLogsSite(null)
+    setLiveLogsSite(null)
+    setBackupSite(null)
+    setConfigModal(null)
+    setCertSyncOpen(false)
+  }, [scopeServerId])
 
   const load = useCallback(async () => {
     const generation = ++loadEpoch.current
@@ -531,7 +560,7 @@ export default function SitesPage() {
     } finally {
       if (generation === loadEpoch.current) setLoading(false)
     }
-  }, [message])
+  }, [message, scopeServerId])
 
   const loadDNSCreds = useCallback(async () => {
     setDnsLoading(true)
@@ -635,7 +664,7 @@ export default function SitesPage() {
     }
   }
 
-  const ready = envs.filter((e) => e.env)
+  const ready = scopedEnvs.filter((e) => e.env)
   const inventoryCurrent = sitesKnown && !loading
   const evidenceEpoch = loadEpoch.current
   const certRow = certSite && inventoryCurrent
@@ -758,7 +787,7 @@ export default function SitesPage() {
   ]
 
   // ---- certificate dashboard ----
-  const certRows = inventoryCurrent ? sites.map((site) => ({ site, evidence: certificateEvidence(site, certificateClock) })) : []
+  const certRows = inventoryCurrent ? scopedSites.map((site) => ({ site, evidence: certificateEvidence(site, certificateClock) })) : []
   const certs = certRows.filter(({ evidence }) => evidence.registration !== 'none' || evidence.operationWarning)
     .sort((a, b) => (a.evidence.dateMs ?? Infinity) - (b.evidence.dateMs ?? Infinity))
     .map(({ site }) => site)
@@ -813,7 +842,7 @@ export default function SitesPage() {
   const envBar = (
     <Flex gap={8} wrap align="center" style={{ marginBottom: 12 }}>
       <Typography.Text type="secondary">网站环境：</Typography.Text>
-      {envs.map((e) => (
+      {scopedEnvs.map((e) => (
         <Tag
           key={e.server_id}
           icon={<SettingOutlined />}
@@ -832,7 +861,6 @@ export default function SitesPage() {
     </Flex>
   )
 
-  const scopedSites = scopeServerId === 'all' ? sites : sites.filter((s) => s.server_id === scopeServerId)
   const scopedCerts = scopeServerId === 'all' ? certs : certs.filter((s) => s.server_id === scopeServerId)
 
   return (
@@ -1019,11 +1047,14 @@ export default function SitesPage() {
           ]}
         />
 
+      {scopeCurrent && <>
       <SiteFormModal
         open={editing !== null}
         site={editing?.site ?? null}
         currentSite={sitesKnown && !loading && editing?.site ? sites.find(s => s.id === editing.site?.id) ?? null : null}
-        envs={envs}
+        envs={scopedEnvs}
+        scopeServerId={scopeServerId}
+        key={scopeServerId}
         onClose={(saved) => {
           setEditing(null)
           if (saved) load()
@@ -1044,16 +1075,17 @@ export default function SitesPage() {
           <Typography.Text>网站登记记录已失效。请关闭并在成功读取网站列表后重新打开。</Typography.Text>
         </Modal>
       )}
-      <LogsModal site={logsSite} onClose={() => setLogsSite(null)} />
-      <SiteLiveLogsDrawer site={liveLogsSite} onClose={() => setLiveLogsSite(null)} />
-      <SiteFullBackupModal site={backupSite} onClose={() => setBackupSite(null)} />
-      <CertInspectAndSyncDrawer open={certSyncOpen} sites={sites} onClose={() => setCertSyncOpen(false)} />
-      <SiteConfigModal
+      <LogsModal key={scopeServerId} site={logsSite} onClose={() => setLogsSite(null)} />
+      <SiteLiveLogsDrawer key={scopeServerId} site={liveLogsSite} onClose={() => setLiveLogsSite(null)} />
+      <SiteFullBackupModal key={scopeServerId} site={backupSite} onClose={() => setBackupSite(null)} />
+      <CertInspectAndSyncDrawer key={scopeServerId} open={certSyncOpen} sites={scopedSites} onClose={() => setCertSyncOpen(false)} />
+      <SiteConfigModal key={scopeServerId}
         site={configModal?.site ?? null}
         initialView={configModal?.initialView}
         onClose={() => setConfigModal(null)}
       />
-      <EnvSetupModal server={envServer} onClose={() => setEnvServer(null)} onStart={setJob} />
+      <EnvSetupModal scopeServerId={scopeServerId} server={envServer} onClose={() => setEnvServer(null)} onStart={setJob} />
+      </>}
       <StreamOutput
         job={job}
         onClose={() => {

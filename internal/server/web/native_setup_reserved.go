@@ -11,11 +11,13 @@ import (
 // NativeSetupConfigHash binds the exact normalized, non-secret setup parameters.
 func NativeSetupConfigHash(e *store.WebEnv) string {
 	b, _ := json.Marshal(struct {
-		Mode      string `json:"mode"`
-		BaseDir   string `json:"base_dir"`
-		HTTPPort  int    `json:"http_port"`
-		HTTPSPort int    `json:"https_port"`
-	}{e.Mode, e.BaseDir, e.HTTPPort, e.HTTPSPort})
+		Mode         string `json:"mode"`
+		BaseDir      string `json:"base_dir"`
+		HTTPPort     int    `json:"http_port"`
+		HTTPSPort    int    `json:"https_port"`
+		NginxBin     string `json:"nginx_bin,omitempty"`
+		NginxConfDir string `json:"nginx_conf_dir,omitempty"`
+	}{e.Mode, e.BaseDir, e.HTTPPort, e.HTTPSPort, e.NginxBin, e.NginxConfDir})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }

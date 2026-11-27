@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useHostScope } from '../contexts/HostScopeContext'
+import { useRequestScope } from '../hooks/useRequestScope'
+import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
   App,
@@ -47,8 +50,8 @@ function randomSecret(n = 20) {
 }
 
 function serverHost(s: Server) {
-  const ip = s.host.ip_addrs?.find((a) => !a.includes(':'))
-  return s.remote_addr && s.remote_addr !== '127.0.0.1' ? s.remote_addr : (ip ?? s.remote_addr ?? s.host.hostname)
+  const host = resolveServerDisplayIPs(s).primary || s.host.hostname
+  return host.includes(':') ? `[${host}]` : host
 }
 
 function DeployModal({
@@ -63,6 +66,7 @@ function DeployModal({
   onStart: (job: StreamJob) => void
 }) {
   const [form] = Form.useForm()
+  const actions = useRequestScope(app)
 
   useEffect(() => {
     if (!app) return
@@ -74,7 +78,9 @@ function DeployModal({
   if (!app) return null
 
   const submit = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current() || v.server_ids.some((id: string) => !servers.some(s => s.id === id))) return
     const targets = servers.filter((s) => v.server_ids.includes(s.id))
     onClose()
     onStart({
@@ -163,6 +169,8 @@ function DeployModal({
 export default function AppsPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const { scopeServerId } = useHostScope()
+  const actions = useRequestScope(scopeServerId)
   const [apps, setApps] = useState<AppTemplate[] | null>(null)
   const [appsDir, setAppsDir] = useState('')
   const [servers, setServers] = useState<Server[]>([])
@@ -182,6 +190,10 @@ export default function AppsPage() {
   const [editingInstalled, setEditingInstalled] = useState<InstalledApp | null>(null)
   const [editParamsText, setEditParamsText] = useState('')
   const [removingInstalled, setRemovingInstalled] = useState<InstalledApp | null>(null)
+
+  const scopedInstalled = scopeServerId === 'all' ? installed : installed.filter(a => a.server_id === scopeServerId)
+  const scopedServers = scopeServerId === 'all' ? servers : servers.filter(s => s.id === scopeServerId)
+  useLayoutEffect(() => { setDeploying(null); setEditingInstalled(null); setRemovingInstalled(null) }, [scopeServerId])
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -236,6 +248,8 @@ export default function AppsPage() {
 
   const handleSaveInstalledParams = async () => {
     if (!editingInstalled) return
+    const lease = actions.begin()
+    if (!lease.current()) return
     const params: Record<string, string> = {}
     for (const line of editParamsText.split('\n')) {
       const idx = line.indexOf('=')
@@ -243,6 +257,7 @@ export default function AppsPage() {
     }
     try {
       await wave5Api.updateInstalledApp(editingInstalled.id, { params, apply: true })
+      if (!lease.current()) return
       message.success('应用参数已更新并重新部署')
       setEditingInstalled(null)
       void loadInstalled()
@@ -273,10 +288,10 @@ export default function AppsPage() {
         }
       />
 
-      {servers.length === 0 && (
+      {scopedServers.length === 0 && (
         <IncidentBanner
           severity="warning"
-          title="当前没有在线服务器，接入并上线主机后即可一键部署应用。"
+          title="当前作用域没有在线服务器，上线所选主机后即可一键部署应用。"
           action={
             <Button size="small" onClick={() => navigate('/servers')}>
               去接入主机
@@ -328,7 +343,7 @@ export default function AppsPage() {
                             <Typography.Link href={a.website} target="_blank" style={{ fontSize: 12 }}>
                               项目官网
                             </Typography.Link>
-                            <Button size="small" type="primary" disabled={servers.length === 0} onClick={() => setDeploying(a)}>
+                            <Button size="small" type="primary" disabled={scopedServers.length === 0} onClick={() => setDeploying(a)}>
                               跨机部署
                             </Button>
                           </Flex>
@@ -341,13 +356,13 @@ export default function AppsPage() {
             },
             {
               key: 'installed',
-              label: `已装应用台账 (${installed.length})`,
+              label: `已装应用台账 (${scopedInstalled.length})`,
               children: (
                 <Table<InstalledApp>
                   rowKey="id"
                   size="small"
                   loading={installedLoading}
-                  dataSource={installed}
+                  dataSource={scopedInstalled}
                   pagination={false}
                   scroll={{ x: 'max-content' }}
                   locale={{ emptyText: '暂无已安装应用记录，部署模板后自动纳管至台账' }}
@@ -445,7 +460,7 @@ export default function AppsPage() {
         />
       </Card>
 
-      <DeployModal app={deploying} servers={servers} onClose={() => setDeploying(null)} onStart={setJob} />
+      <DeployModal key={scopeServerId} app={deploying} servers={scopedServers} onClose={() => setDeploying(null)} onStart={setJob} />
       <StreamOutput
         job={job}
         onClose={(ok) => {
@@ -496,7 +511,10 @@ export default function AppsPage() {
         onCancel={() => setRemovingInstalled(null)}
         onConfirm={async () => {
           if (!removingInstalled) return
+          const lease = actions.begin()
+          if (!lease.current()) return
           await wave5Api.deleteInstalledApp(removingInstalled.id, { remove_volumes: false })
+          if (!lease.current()) return
           message.success(`已卸载 ${removingInstalled.name}`)
           setRemovingInstalled(null)
           void loadInstalled()

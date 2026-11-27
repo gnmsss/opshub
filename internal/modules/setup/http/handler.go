@@ -84,6 +84,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httpkit.WriteJSON(w, http.StatusOK, entitlementdomain.PublicBootstrap{
+		BuildEdition:       ed,
 		BrandName:          "OpsHub",
 		Edition:            ed,
 		DefaultTheme:       "dark",

@@ -87,7 +87,7 @@ func (h *Handler) ListEvents(w http.ResponseWriter, r *http.Request, orgID strin
 		writeDomainError(w, r, err)
 		return
 	}
-	counts, _ := h.svc.ActiveAlertCounts(r.Context(), orgID)
+	counts, _ := h.svc.ActiveAlertCounts(r.Context(), orgID, q.Get("server_id"))
 	w.Header().Set("Cache-Control", "no-store")
 	httpkit.WriteJSON(w, http.StatusOK, map[string]any{
 		"events":  events,

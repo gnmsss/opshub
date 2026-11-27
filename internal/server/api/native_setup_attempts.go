@@ -12,10 +12,12 @@ import (
 )
 
 type nativeSetupConfig struct {
-	Mode      string `json:"mode"`
-	BaseDir   string `json:"base_dir"`
-	HTTPPort  int    `json:"http_port"`
-	HTTPSPort int    `json:"https_port"`
+	Mode         string `json:"mode"`
+	BaseDir      string `json:"base_dir"`
+	HTTPPort     int    `json:"http_port"`
+	HTTPSPort    int    `json:"https_port"`
+	NginxBin     string `json:"nginx_bin,omitempty"`
+	NginxConfDir string `json:"nginx_conf_dir,omitempty"`
 }
 
 func (c *nativeSetupConfig) normalize() bool {
@@ -23,10 +25,10 @@ func (c *nativeSetupConfig) normalize() bool {
 		c.BaseDir = "/opt/opshub"
 	}
 	c.BaseDir = strings.TrimRight(c.BaseDir, "/")
-	return c.Mode == "native" && web.BaseDirRe.MatchString(c.BaseDir) && !strings.Contains(c.BaseDir, "..") && c.BaseDir != "" && c.HTTPPort > 0 && c.HTTPPort <= 65535 && c.HTTPSPort > 0 && c.HTTPSPort <= 65535 && c.HTTPPort != c.HTTPSPort
+	return c.Mode == "native" && web.ValidNativePaths(c.Mode, c.NginxBin, c.NginxConfDir) && web.BaseDirRe.MatchString(c.BaseDir) && !strings.Contains(c.BaseDir, "..") && c.BaseDir != "" && c.HTTPPort > 0 && c.HTTPPort <= 65535 && c.HTTPSPort > 0 && c.HTTPSPort <= 65535 && c.HTTPPort != c.HTTPSPort
 }
 func (c nativeSetupConfig) env(id string) *store.WebEnv {
-	return &store.WebEnv{ServerID: id, Mode: c.Mode, BaseDir: c.BaseDir, HTTPPort: c.HTTPPort, HTTPSPort: c.HTTPSPort}
+	return &store.WebEnv{ServerID: id, Mode: c.Mode, BaseDir: c.BaseDir, HTTPPort: c.HTTPPort, HTTPSPort: c.HTTPSPort, NginxBin: c.NginxBin, NginxConfDir: c.NginxConfDir}
 }
 
 type nativeSetupAttemptView struct {

@@ -1,3 +1,4 @@
+import { useRequestScope } from '../../hooks/useRequestScope'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App,
@@ -43,6 +44,7 @@ import IncidentBanner from '../common/IncidentBanner'
 import StatusPill from '../common/StatusPill'
 
 export function SSHHardeningTab({ serverId, online }: { serverId?: string; online?: boolean }) {
+  const actions = useRequestScope(serverId)
   const { message } = App.useApp()
   const [status, setStatus] = useState<SSHHardeningState | null>(null)
   const [loading, setLoading] = useState(false)
@@ -101,7 +103,9 @@ export function SSHHardeningTab({ serverId, online }: { serverId?: string; onlin
   }
 
   const handleSave = async () => {
+    const lease = actions.begin()
     const vals = await form.validateFields()
+    if (!lease.current()) return
     const keyCount = status?.authorized_keys?.length ?? 0
     if (vals.password_authentication === false && keyCount === 0) {
       setPendingValues(vals)
@@ -112,7 +116,9 @@ export function SSHHardeningTab({ serverId, online }: { serverId?: string; onlin
   }
 
   const handleAddKey = async () => {
+    const lease = actions.begin()
     const v = await keyForm.validateFields()
+    if (!lease.current()) return
     try {
       await wave5Api.addSSHKey(serverId, String(v.public_key).trim())
       message.success('SSH 公钥已写入 authorized_keys')
@@ -266,6 +272,7 @@ export function SSHHardeningTab({ serverId, online }: { serverId?: string; onlin
 }
 
 export function Fail2banTab({ serverId, online }: { serverId?: string; online?: boolean }) {
+  const actions = useRequestScope(serverId)
   const { message } = App.useApp()
   const [data, setData] = useState<Fail2banStatus | null>(null)
   const [loading, setLoading] = useState(false)
@@ -375,7 +382,9 @@ export function Fail2banTab({ serverId, online }: { serverId?: string; online?: 
         title="手动封禁攻击来源 IP"
         onCancel={() => setBanOpen(false)}
         onOk={async () => {
+          const lease = actions.begin()
           const v = await banForm.validateFields()
+          if (!lease.current()) return
           await wave5Api.banFail2banIP(serverId, v.jail, v.ip)
           message.success(`已封禁 ${v.ip}`)
           setBanOpen(false)
@@ -402,7 +411,9 @@ export function Fail2banTab({ serverId, online }: { serverId?: string; online?: 
         onCancel={() => setJailOpen(null)}
         onOk={async () => {
           if (!jailOpen) return
+          const lease = actions.begin()
           const v = await jailForm.validateFields()
+          if (!lease.current()) return
           await wave5Api.updateFail2banJail(serverId, jailOpen, v)
           message.success(`已更新 Jail ${jailOpen}`)
           setJailOpen(null)
@@ -432,7 +443,7 @@ export function Fail2banTab({ serverId, online }: { serverId?: string; online?: 
   )
 }
 
-export function WAFTamperTab(_props: { sites?: Site[]; servers?: Server[] }) {
+export function WAFTamperTab(_props: { sites?: Site[]; servers?: Server[]; scopeServerId?: string }) {
   return (
     <EEFeaturePreview
       title="企业版 Nginx WAF 与核心目录防篡改"
@@ -446,7 +457,7 @@ export function WAFTamperTab(_props: { sites?: Site[]; servers?: Server[] }) {
   )
 }
 
-export function CISBaselineTab(_props: { servers?: Server[]; defaultServerId?: string }) {
+export function CISBaselineTab(_props: { servers?: Server[]; defaultServerId?: string; serverId?: string }) {
   return (
     <EEFeaturePreview
       title="CIS Linux Benchmark & 等保 2.0 安全基线体检"

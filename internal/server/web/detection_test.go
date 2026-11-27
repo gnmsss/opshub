@@ -8,16 +8,20 @@ import (
 	"io"
 	agentv1 "opshub/gen/opshub/agent/v1"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
 )
 
 type detectAgent struct {
+	mu sync.Mutex
 	agentv1.AgentControlServiceClient
 	calls                       []string
 	execErr, readErr, dockerErr error
 	exit                        int32
 	noExit                      bool
 	conf                        string
+	containerJSON               string
 	execWhitespace              bool
 	partial                     bool
 	execPartial                 bool
@@ -37,7 +41,9 @@ func (s *detectExec) Recv() (*agentv1.ExecResponse, error) {
 
 type detectDocker struct {
 	grpc.ClientStream
-	sent bool
+	sent       bool
+	containers bool
+	data       []byte
 }
 
 func (s *detectDocker) Recv() (*agentv1.DockerResponse, error) {
@@ -45,21 +51,38 @@ func (s *detectDocker) Recv() (*agentv1.DockerResponse, error) {
 		return nil, io.EOF
 	}
 	s.sent = true
+	if s.containers {
+		if s.data == nil {
+			s.data = []byte(`[]`)
+		}
+		return &agentv1.DockerResponse{Status: 200, Data: s.data}, nil
+	}
 	return &agentv1.DockerResponse{Status: 200, Data: []byte(`{"ServerVersion":"synthetic","APIVersion":"1.45"}`)}, nil
 }
 func (f *detectAgent) Docker(ctx context.Context, r *agentv1.DockerRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.DockerResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, "docker "+r.Method+" "+r.Path)
-	if r.Method != "GET" || (r.Path != "/info" && r.Path != "/version") {
+	if r.Method != "GET" || (r.Path != "/info" && r.Path != "/version" && r.Path != "/containers/json?all=1") {
 		panic("unexpected Docker mutation")
 	}
 	if f.dockerErr != nil {
 		return nil, f.dockerErr
 	}
-	return &detectDocker{}, nil
+	var data []byte
+	if f.containerJSON != "" {
+		data = []byte(f.containerJSON)
+	}
+	return &detectDocker{containers: strings.HasPrefix(r.Path, "/containers/json"), data: data}, nil
 }
 func (f *detectAgent) Exec(ctx context.Context, r *agentv1.ExecRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ExecResponse], error) {
-	f.calls = append(f.calls, "nginx -v")
-	if !reflect.DeepEqual(r.Argv, []string{"nginx", "-v"}) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, strings.Join(r.Argv, " "))
+	if reflect.DeepEqual(r.Argv, []string{"__opshub_hostops_fileops__", "resolve_executable"}) {
+		return nil, status.Error(codes.Unimplemented, "legacy agent")
+	}
+	if len(r.Argv) != 2 || (r.Argv[1] != "-v" && r.Argv[1] != "-V") {
 		panic("unexpected mutation command")
 	}
 	if f.execErr != nil && !f.execPartial {
@@ -76,8 +99,10 @@ func (f *detectAgent) Exec(ctx context.Context, r *agentv1.ExecRequest, _ ...grp
 	return &detectExec{setupExec: setupExec{messages: msgs}, err: f.execErr}, nil
 }
 func (f *detectAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls = append(f.calls, "read nginx.conf")
-	if r.Path != "/etc/nginx/nginx.conf" || r.MaxSize != 16<<20 {
+	if r.MaxSize != 16<<20 {
 		panic("unexpected read")
 	}
 	if f.readErr != nil && !f.partial {

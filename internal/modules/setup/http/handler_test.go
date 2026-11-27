@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+	"opshub/internal/app"
 
 	entitlementapp "opshub/internal/modules/entitlement/app"
 	entitlementdomain "opshub/internal/modules/entitlement/domain"
@@ -105,7 +106,7 @@ func newSetupHarness(t *testing.T, edition string, exitAfterSetup bool) *setupTe
 
 			adapter := entitlementinfra.NewStoreAdapter(st)
 			entSvc := entitlementapp.NewService(
-				entitlementapp.Config{Version: "2.1.0-test"},
+				entitlementapp.Config{Version: "2.1.0-test", BuildEdition: edition},
 				verifier,
 				adapter,
 				adapter,
@@ -175,7 +176,7 @@ func TestSetupTokenAuthRateLimitAndMySQLRejection(t *testing.T) {
 	if err := json.Unmarshal(bootRec.Body.Bytes(), &boot); err != nil {
 		t.Fatalf("unmarshal bootstrap: %v", err)
 	}
-	if !boot.SetupRequired {
+	if !boot.SetupRequired || string(boot.BuildEdition) != h.svc.Edition() {
 		t.Fatalf("expected setup_required=true in Setup Mode")
 	}
 	if len(boot.SupportedDBDrivers) != 2 || boot.SupportedDBDrivers[0] != "sqlite" || boot.SupportedDBDrivers[1] != "postgres" {
@@ -212,7 +213,7 @@ func TestSetupTokenAuthRateLimitAndMySQLRejection(t *testing.T) {
 }
 
 func TestSetupFullSQLiteFlowHotSwapAndLogin(t *testing.T) {
-	h := newSetupHarness(t, "ce", false)
+	h := newSetupHarness(t, app.BuildEdition, false)
 	tok := h.tokenMgr.Token()
 
 	// 1. All non-setup /api/* endpoints (including /api/servers and /api/version, DIFF-04) return 503 SETUP_REQUIRED.
@@ -289,7 +290,7 @@ func TestSetupFullSQLiteFlowHotSwapAndLogin(t *testing.T) {
 	if err := json.Unmarshal(bootAfter.Body.Bytes(), &boot); err != nil {
 		t.Fatal(err)
 	}
-	if boot.SetupRequired || boot.BrandName != "OpsHub Lab" {
+	if boot.SetupRequired || boot.BrandName != "OpsHub Lab" || boot.Edition != "ce" || string(boot.BuildEdition) != h.svc.Edition() {
 		t.Fatalf("unexpected post-setup bootstrap: %+v", boot)
 	}
 
@@ -444,7 +445,7 @@ func TestSetupEELicenseInvalidCanRetryAndActivate(t *testing.T) {
 	if err := json.Unmarshal(bootRec.Body.Bytes(), &boot); err != nil {
 		t.Fatal(err)
 	}
-	if boot.SetupRequired || boot.Edition != entitlementdomain.EditionEE {
+	if boot.SetupRequired || boot.Edition != entitlementdomain.EditionEE || string(boot.BuildEdition) != h.svc.Edition() {
 		t.Fatalf("expected activated EE bootstrap, got %+v", boot)
 	}
 }

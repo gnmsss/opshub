@@ -83,6 +83,7 @@ export default function LoginPage() {
           <OpsHubLogo
             size={36}
             edition={bootstrap.edition}
+            buildEdition={bootstrap.build_edition}
             brandName={bootstrap.brand_name}
             logoSvg={bootstrap.logo_svg}
             hideBadge={bootstrap.hide_badge}

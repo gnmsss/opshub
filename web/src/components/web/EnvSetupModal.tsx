@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Checkbox, Flex, Form, Input, InputNumber, Modal, Radio, Space, Spin, Typography } from 'antd'
 import { detectionState } from '../../webDetection.mjs'
+import { nativeSetupFormConfig, validNativePath } from '../../nativeSetupPaths.mjs'
 import { createNativeSetupRun, setupDiagnosticText } from '../../nativeSetup.mjs'
 import { nativeSetupApi, type NativeSetupStatus, type NativeSetupPrepared } from '../../nativeSetupReservation.mjs'
 
@@ -14,14 +15,15 @@ const statusLabels = { reserved: '已预留，后续结果未确认', dispatchin
 const reasonLabels = { ready: '可申请准备', active: '进行中或已中断，结果未确认', needs_review: '需要人工核查', unknown: '结果未知', audit_unconfirmed: '审计结果未确认', unsupported: '当前目标不支持' }
 
 interface Props {
+  scopeServerId?: string
   server: { id: string; name: string } | null
   onClose: () => void
   onStart: (job: StreamJob) => void
 }
 
 /** Choose and set up how a server hosts websites. */
-export default function EnvSetupModal({ server, onClose, onStart }: Props) {
-  return server ? <EnvironmentForm key={server.id} server={server} onClose={onClose} onStart={onStart} /> : null
+export default function EnvSetupModal({ server, scopeServerId = 'all', onClose, onStart }: Props) {
+  return server && (scopeServerId === 'all' || scopeServerId === server.id) ? <EnvironmentForm key={server.id} server={server} onClose={onClose} onStart={onStart} /> : null
 }
 
 function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNullable<Props['server']> }) {
@@ -33,7 +35,7 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
   const [control, setControl] = useState('not_ready')
   const [refresh, setRefresh] = useState(0)
   const dispatched = useRef(false)
-  const generation = useRef(0)
+  const reqSeqRef = useRef(0)
   const [submitting, setSubmitting] = useState(false)
   const alive = useRef(true)
   const mode = Form.useWatch('mode', form)
@@ -48,8 +50,16 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
   const [prepareError, setPrepareError] = useState('')
   const [now, setNow] = useState(Date.now())
   const prepareController = useRef<AbortController | null>(null)
+  // Revoke deferred validation in the commit that removes the old host form.
+  useLayoutEffect(() => () => {
+    alive.current = false
+    ++reqSeqRef.current
+    ++statusGeneration.current
+    prepareController.current?.abort()
+    statusController.current?.abort()
+  }, [])
   const clearPreparation = () => {
-    ++generation.current
+    ++reqSeqRef.current
     prepareController.current?.abort()
     prepareController.current = null
     setPrepared(null)
@@ -96,7 +106,7 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
   }, [prepared])
 
   useEffect(() => {
-    ++generation.current
+    ++reqSeqRef.current
     const controller = new AbortController()
     let current = true
     alive.current = true
@@ -117,21 +127,23 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
           base_dir: r.env?.base_dir ?? '/opt/opshub',
           http_port: r.env?.http_port ?? 80,
           https_port: r.env?.https_port ?? 443,
+          nginx_bin: r.env?.nginx_bin || r.detect?.native_nginx_bin || '',
+          nginx_conf_dir: r.env?.nginx_conf_dir || r.detect?.native_conf_dir || '/etc/nginx/conf.d',
         })
       })
       .catch(() => { if (current) setError('环境读取未完成或失败，当前状态待检测，不能判断是否安装。可重新检测。') })
       .finally(() => { if (current) setLoading(false) })
-    return () => { ++generation.current; current = false; alive.current = false; controller.abort() }
+    return () => { ++reqSeqRef.current; current = false; alive.current = false; controller.abort() }
   }, [server.id, form, refresh])
 
   const state = detectionState(detect)
-  const allowed = control === 'ready' && !loading && !error && (mode === 'native' ? state.nativeReady : mode === 'docker' && state.dockerReady)
+  const allowed = control === 'ready' && !loading && !error && (mode === 'native' || mode === 'docker' && state.dockerReady)
 
   const nativeAllowed = allowed && !statusLoading && !statusError && nativeStatus?.can_prepare === true
   const expired = prepared !== null && prepared.expires_at * 1000 <= now
   const prepare = async () => {
     if (!nativeAllowed || dispatched.current || submitting) return
-    const expectedGeneration = generation.current
+    const expectedGeneration = reqSeqRef.current
     dispatched.current = true
     setSubmitting(true)
     setPrepareError('')
@@ -140,16 +152,16 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
     prepareController.current = controller
     try {
       const values = await form.validateFields()
-      if (!alive.current || generation.current !== expectedGeneration) return
-      const config = { mode: 'native' as const, base_dir: (form.getFieldValue('base_dir') || '/opt/opshub').replace(/\/+$/, ''), http_port: values.http_port, https_port: values.https_port }
+      if (!alive.current || reqSeqRef.current !== expectedGeneration) return
+      const config = nativeSetupFormConfig(values, form.getFieldValue('base_dir'))
       sent = true
       const value = await nativeSetupApi.prepare(server.id, config, controller.signal)
-      if (!alive.current || generation.current !== expectedGeneration || controller.signal.aborted) return
+      if (!alive.current || reqSeqRef.current !== expectedGeneration || controller.signal.aborted) return
       setPrepared(value)
       setConfirmed(false)
       setNow(Date.now())
     } catch {
-      if (!alive.current || generation.current !== expectedGeneration) return
+      if (!alive.current || reqSeqRef.current !== expectedGeneration) return
       setPrepared(null)
       setConfirmed(false)
       if (sent) {
@@ -158,7 +170,7 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
       }
     } finally {
       if (prepareController.current === controller) prepareController.current = null
-      if (alive.current && generation.current === expectedGeneration) {
+      if (alive.current && reqSeqRef.current === expectedGeneration) {
         dispatched.current = false
         setSubmitting(false)
       }
@@ -178,14 +190,15 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
       onStart({ title: `配置网站环境：${server.name}`, nativeSetup: true, servers: [server], run })
       return
     }
-    const expectedGeneration = generation.current
+    const expectedGeneration = reqSeqRef.current
     dispatched.current = true
     setSubmitting(true)
     let v
     try { v = await form.validateFields() } catch { dispatched.current = false; if (alive.current) setSubmitting(false); return }
-    if (!alive.current || generation.current !== expectedGeneration) return
+    if (!alive.current || reqSeqRef.current !== expectedGeneration) return
     onClose()
-    onStart({ title: `配置网站环境：${server.name}`, servers: [server], run: (on) => webStreams.setupEnv(server.id, v, on) })
+    const dockerConfig = { mode: v.mode, base_dir: v.base_dir, http_port: v.http_port, https_port: v.https_port }
+    onStart({ title: `配置网站环境：${server.name}`, servers: [server], run: (on) => webStreams.setupEnv(server.id, dockerConfig, on) })
   }
 
   const modalIssues: string[] = []
@@ -253,7 +266,7 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
                       {state.dockerText}
                     </Typography.Paragraph>
                   </Radio>
-                  <Radio value="native" disabled={control !== 'ready' || !state.nativeReady}>
+                  <Radio value="native" disabled={control !== 'ready'}>
                     <b>使用本机已安装的 Nginx</b>
                     {detect?.native_version && ` ${detect.native_version}`}
                     <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
@@ -263,6 +276,44 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
                 </Space>
               </Radio.Group>
             </Form.Item>
+            {Boolean(detect?.external_web_containers?.length) && (
+              <div style={{ padding: '8px 12px', marginBottom: 12, borderRadius: 8, background: 'var(--oh-warn-soft)', color: 'var(--oh-text-secondary)', border: '1px solid var(--oh-border)' }}>
+                已发现第三方 Web 容器，请核对监听端口，避免直接部署默认 80 / 443 容器造成冲突。
+                {detect?.external_web_containers?.slice(0, 20).map((c) => (
+                  <div key={c.name} style={{ overflowWrap: 'anywhere', fontSize: 12 }}>
+                    {c.name} · {c.image} · {c.network_mode === 'host'
+                      ? 'host 网络模式，可能占用 80/443，请核对实际监听'
+                      : c.ports?.map((p) => `${p.ip || '*'}:${p.public_port || '未映射'} → ${p.private_port}/${p.type}`).join('，') || '未返回端口映射'}
+                  </div>
+                ))}
+              </div>
+            )}
+            {mode === 'native' && (<>
+              <Form.Item
+                name="nginx_bin"
+                label="Nginx 可执行文件路径"
+                extra="已确认自动探测时可留空沿用 Agent PATH 中的 nginx；也可指定 OpenResty、宝塔或源码安装的绝对路径"
+                rules={[
+                  { required: !state.nativeReady, message: '请指定实际 Nginx 二进制绝对路径' },
+                  { validator: (_, v) => !v || validNativePath(v) ? Promise.resolve() : Promise.reject(new Error('需要无空白、无 .. 的规范绝对路径')) },
+                ]}
+              >
+                <Input placeholder="/usr/sbin/nginx" />
+              </Form.Item>
+              <Form.Item
+                name="nginx_conf_dir"
+                label="站点配置目录"
+                extra="该目录必须已被所选 Nginx 主配置的 include 引用；执行前由后端重新核查"
+                rules={[
+                  { required: true },
+                  { validator: (_, v) => validNativePath(v) ? Promise.resolve() : Promise.reject(new Error('需要无空白、无 .. 的规范绝对路径')) },
+                ]}
+              >
+                <Input placeholder="/etc/nginx/conf.d" />
+              </Form.Item>
+              {detect?.native_nginx_conf && <FieldHint>探测主配置：{detect.native_nginx_conf}</FieldHint>}
+              <FieldHint>目前使用该二进制编译时的默认主配置；暂不支持以 -c 指定其他主配置的实例。</FieldHint>
+            </>)}
             {mode === 'docker' && (
               <Form.Item
                 name="base_dir"
@@ -292,7 +343,7 @@ function EnvironmentForm({ server, onClose, onStart }: Props & { server: NonNull
         {mode === 'native' && prepared && (
           <div style={{ overflowWrap: 'anywhere', padding: '10px 12px', borderRadius: 8, background: 'var(--oh-bg-subtle)', border: '1px solid var(--oh-border)' }}>
             <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>冻结的本次配置</Typography.Text>
-            <Typography.Paragraph style={{ marginBottom: 8, fontSize: 12 }}>目标：{server.name}（{server.id}）<br />尝试 ID：{prepared.attempt_id}<br />配置摘要：{prepared.config_sha256}<br />本机配置目录：/etc/nginx/conf.d（固定）<br />HTTP / HTTPS：{prepared.config.http_port} / {prepared.config.https_port}<br />上次尝试：{prepared.previous_id || '无'}；状态：{prepared.previous_status ? statusLabels[prepared.previous_status] : '无'}<br />有效期至：{new Date(prepared.expires_at * 1000).toLocaleString()}</Typography.Paragraph>
+            <Typography.Paragraph style={{ marginBottom: 8, fontSize: 12 }}>目标：{server.name}（{server.id}）<br />尝试 ID：{prepared.attempt_id}<br />配置摘要：{prepared.config_sha256}<br />Nginx 命令：{prepared.config.nginx_bin || 'nginx（Agent PATH）'}<br />本机配置目录：{prepared.config.nginx_conf_dir || '/etc/nginx/conf.d'}<br />HTTP / HTTPS：{prepared.config.http_port} / {prepared.config.https_port}<br />上次尝试：{prepared.previous_id || '无'}；状态：{prepared.previous_status ? statusLabels[prepared.previous_status] : '无'}<br />有效期至：{new Date(prepared.expires_at * 1000).toLocaleString()}</Typography.Paragraph>
             <Checkbox checked={confirmed} disabled={expired || submitting} onChange={(e) => setConfirmed(e.target.checked)}>我确认对上述精确目标执行本次配置，可能覆盖公共配置、重应用网站并 reload；失败或中断可能已有副作用，不保证回滚。</Checkbox>
           </div>
         )}

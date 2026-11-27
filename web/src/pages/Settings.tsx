@@ -1,3 +1,4 @@
+import { editionBadge } from '../editionBadge.mjs'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
@@ -438,6 +439,7 @@ export default function SettingsPage() {
   }
 
   const isEE = capabilities.edition === 'ee'
+  const badge = editionBadge(capabilities.edition, capabilities.build_edition)
   const hosts = capabilities.quotas.managed_hosts
   const seats = capabilities.quotas.admin_seats
   const hostsUnlimited = isUnlimitedLimit(hosts.limit)
@@ -460,12 +462,12 @@ export default function SettingsPage() {
         title="系统设置与版本授权"
         badge={
           <StatusPill
-            tone={isEE ? 'ee' : 'ok'}
-            label={isEE ? '✦ 企业版 EE' : '社区版 CE'}
+            tone={badge.tone}
+            label={badge.unlicensed ? badge.label : isEE ? '✦ 企业版 EE' : '社区版 CE'}
             tooltip={
               isFallback
                 ? '当前由前端默认 CE 能力契约驱动（后端 /api/system/capabilities 尚未上线时自动降级）'
-                : '实时读取自 GET /api/system/capabilities'
+                : badge.unlicensed ? badge.hint : '实时读取自 GET /api/system/capabilities'
             }
           />
         }
@@ -851,7 +853,7 @@ export default function SettingsPage() {
               label: (
                 <Flex align="center" gap={6}>
                   <span>版本、更新与授权</span>
-                  <StatusPill tone={isEE ? 'ee' : 'ok'} dot={false} label={isEE ? 'EE' : 'CE'} />
+                  <StatusPill tone={badge.tone} dot={false} label={badge.label} />
                 </Flex>
               ),
               children: (

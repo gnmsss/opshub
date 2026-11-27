@@ -1,11 +1,13 @@
 import { useId, useMemo } from 'react'
 
 import { sanitizeLogoSvg } from '../../utils/whitelabel'
+import { editionBadge } from '../../editionBadge.mjs'
 
 interface Props {
   collapsed?: boolean
   size?: number
   edition?: 'ce' | 'ee'
+  buildEdition?: 'ce' | 'ee'
   showEdition?: boolean
   hideBadge?: boolean
   wordmarkColor?: string
@@ -18,6 +20,7 @@ export default function OpsHubLogo({
   collapsed = false,
   size = 28,
   edition = 'ce',
+  buildEdition,
   showEdition = true,
   hideBadge = false,
   wordmarkColor = 'var(--oh-sidebar-text-active)',
@@ -27,6 +30,8 @@ export default function OpsHubLogo({
 }: Props) {
   const gradId = useId()
   const isEE = edition === 'ee'
+  const badge = editionBadge(edition, buildEdition)
+  const unlicensedColor = onDarkSurface ? 'var(--oh-sidebar-warn)' : 'var(--oh-warn)'
   const safeCustomSvg = useMemo(() => sanitizeLogoSvg(logoSvg), [logoSvg])
   const shouldShowEdition = showEdition && !hideBadge
 
@@ -124,6 +129,7 @@ export default function OpsHubLogo({
           </span>
           {shouldShowEdition && (
             <span
+              title={badge.hint}
               style={{
                 flexShrink: 0,
                 fontSize: 10,
@@ -133,20 +139,20 @@ export default function OpsHubLogo({
                 borderRadius: 999,
                 lineHeight: 1.2,
                 whiteSpace: 'nowrap',
-                background: isEE
+                background: badge.unlicensed ? 'var(--oh-warn-soft)' : isEE
                   ? 'var(--oh-ee-pill-bg)'
                   : 'var(--oh-ok-soft)',
-                color: isEE
+                color: badge.unlicensed ? unlicensedColor : isEE
                   ? onDarkSurface
                     ? 'var(--oh-sidebar-ee)'
                     : 'var(--oh-ee)'
                   : onDarkSurface
                     ? 'var(--oh-sidebar-ok)'
                     : 'var(--oh-ok)',
-                border: `1px solid ${isEE ? 'var(--oh-ee-border)' : onDarkSurface ? 'var(--oh-sidebar-ok)' : 'var(--oh-ok)'}`,
+                border: `1px solid ${badge.unlicensed ? unlicensedColor : isEE ? 'var(--oh-ee-border)' : onDarkSurface ? 'var(--oh-sidebar-ok)' : 'var(--oh-ok)'}`,
               }}
             >
-              {isEE ? '✦ EE' : 'CE'}
+              {badge.label}
             </span>
           )}
         </div>

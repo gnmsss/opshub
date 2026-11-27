@@ -1,3 +1,4 @@
+import { useRequestScope } from '../../hooks/useRequestScope'
 import { useEffect, useMemo, useState } from 'react'
 import { App, Flex, Form, Input, InputNumber, Modal, Radio, Segmented, Select, Space, Switch, Tag, TimePicker } from 'antd'
 import { ClockCircleOutlined } from '@ant-design/icons'
@@ -27,13 +28,14 @@ const KINDS: { value: BackupKind; label: string }[] = [
 ]
 
 interface Props {
+  scopeServerId?: string
   open: boolean
   job: BackupJob | null
   storages: BackupStorage[]
   onClose: (saved: boolean) => void
 }
 
-export default function JobFormModal({ open, job, storages, onClose }: Props) {
+export default function JobFormModal({ open, job, storages, onClose, scopeServerId = 'all' }: Props) {
   const { message } = App.useApp()
   const [form] = Form.useForm()
   const [servers, setServers] = useState<Server[]>([])
@@ -45,6 +47,7 @@ export default function JobFormModal({ open, job, storages, onClose }: Props) {
   const [cronErr, setCronErr] = useState<string | null>(null)
 
   const serverId: string | undefined = Form.useWatch('server_id', form)
+  const actions = useRequestScope(`${open}:${scopeServerId}`)
   const kind: BackupKind = Form.useWatch('kind', form) ?? 'mysql'
   const instanceId: number | undefined = Form.useWatch(['source', 'instance_id'], form)
   const schedKind: string = Form.useWatch(['schedule', 'kind'], form) ?? 'daily'
@@ -66,6 +69,7 @@ export default function JobFormModal({ open, job, storages, onClose }: Props) {
     } else {
       setSchedMode('preset')
       form.setFieldsValue({
+        server_id: scopeServerId === 'all' ? undefined : scopeServerId,
         kind: 'mysql',
         storage_id: storages[0]?.id,
         schedule: { kind: 'daily', every: 6, weekday: 0 },
@@ -76,7 +80,7 @@ export default function JobFormModal({ open, job, storages, onClose }: Props) {
         source: { database: '' },
       })
     }
-  }, [open, job, storages, form])
+  }, [open, job, storages, form, scopeServerId])
 
   useEffect(() => {
     if (!open || schedMode !== 'cron') {
@@ -118,14 +122,18 @@ export default function JobFormModal({ open, job, storages, onClose }: Props) {
   useEffect(() => {
     setDbs([])
     if (!instanceId || kind === 'redis' || kind === 'dir') return
+    let current = true
     dbApi
       .databases(instanceId)
-      .then((d) => setDbs(d.filter((x) => !x.system)))
+      .then((d) => { if (current) setDbs(d.filter((x) => !x.system)) })
       .catch(() => {})
-  }, [instanceId, kind])
+    return () => { current = false }
+  }, [instanceId, kind, serverId])
 
   const submit = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current() || (scopeServerId !== 'all' && v.server_id !== scopeServerId)) return
     const t = (v.time as dayjs.Dayjs | undefined) ?? dayjs().hour(3).minute(0)
     const input: BackupJobInput = {
       name: v.name ?? '',
@@ -164,7 +172,7 @@ export default function JobFormModal({ open, job, storages, onClose }: Props) {
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item name="server_id" label="服务器" rules={[{ required: true, message: '请选择服务器' }]}>
-          <Select options={servers.map((s) => ({ value: s.id, label: s.name }))} placeholder="选择服务器" />
+          <Select options={servers.filter(s => scopeServerId === 'all' || s.id === scopeServerId).map((s) => ({ value: s.id, label: s.name }))} placeholder="选择服务器" />
         </Form.Item>
         <Form.Item name="kind" label="备份内容">
           <Radio.Group optionType="button" options={KINDS} onChange={() => form.setFieldValue(['source', 'instance_id'], undefined)} />

@@ -46,7 +46,7 @@ func (a *API) getWebEnv(w http.ResponseWriter, r *http.Request) {
 	if e, err := a.store.GetWebEnv(r.Context(), id); err == nil {
 		env = e
 	}
-	resp := map[string]any{"env": env, "detect": web.UncheckedDetection(), "control_status": "not_ready"}
+	resp := map[string]any{"server_id": id, "env": env, "detect": web.UncheckedDetection(), "control_status": "not_ready"}
 	if srv, err := a.store.GetServer(r.Context(), id); err == nil {
 		if srv.Mode == "ssh" {
 			resp["control_status"] = "ssh_pending"
@@ -71,6 +71,8 @@ func (a *API) setupWebEnv(w http.ResponseWriter, r *http.Request) {
 		BaseDir      string `json:"base_dir"`
 		HTTPPort     int    `json:"http_port"`
 		HTTPSPort    int    `json:"https_port"`
+		NginxBin     string `json:"nginx_bin"`
+		NginxConfDir string `json:"nginx_conf_dir"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
@@ -99,7 +101,11 @@ func (a *API) setupWebEnv(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	e := &store.WebEnv{ServerID: id, Mode: req.Mode, BaseDir: req.BaseDir, HTTPPort: req.HTTPPort, HTTPSPort: req.HTTPSPort}
+	if !web.ValidNativePaths(req.Mode, req.NginxBin, req.NginxConfDir) {
+		writeErr(w, http.StatusBadRequest, "Nginx 路径必须是无空白、无 .. 的规范绝对路径，且仅支持本机模式")
+		return
+	}
+	e := &store.WebEnv{ServerID: id, Mode: req.Mode, BaseDir: req.BaseDir, HTTPPort: req.HTTPPort, HTTPSPort: req.HTTPSPort, NginxBin: req.NginxBin, NginxConfDir: req.NginxConfDir}
 	if old, err := a.store.GetWebEnv(r.Context(), id); err == nil {
 		e.CreatedAt = old.CreatedAt
 	}

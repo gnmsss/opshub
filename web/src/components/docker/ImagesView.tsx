@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRequestScope } from '../../hooks/useRequestScope'
+import { useScopedModal } from '../../hooks/useScopedModal'
+import { effectiveServerId } from '../../hostScope.mjs'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { App, Button, Checkbox, Flex, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import {
   ClearOutlined,
@@ -16,40 +19,56 @@ import StreamOutput, { type StreamJob } from '../StreamOutput'
 
 /** Images on one server, plus pulling an image onto many servers at once. */
 export default function ImagesView({ serverId: fixedServer }: { serverId?: string }) {
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
   const [servers, setServers] = useState<Server[]>([])
-  const [serverId, setServerId] = useState<string | undefined>(fixedServer)
+  const [localServerId, setServerId] = useState<string>()
+  const serverId = effectiveServerId(fixedServer, localServerId)
+  const reads = useRequestScope(serverId)
+  const modal = useScopedModal(serverId)
   const [images, setImages] = useState<DockerImage[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pullOpen, setPullOpen] = useState(false)
   const [pullImage, setPullImage] = useState('')
   const [pullTargets, setPullTargets] = useState<string[]>([])
+  const effectivePullTargets = fixedServer ? [fixedServer] : pullTargets
   const [job, setJob] = useState<StreamJob | null>(null)
   const [importingTar, setImportingTar] = useState(false)
   const tarInputRef = useRef<HTMLInputElement>(null)
 
+  useLayoutEffect(() => {
+    setImages([]); setError(null); setPullOpen(false); setPullTargets([])
+  }, [serverId])
+
   useEffect(() => {
+    let current = true
     api.listServers().then((list) => {
+      if (!current) return
       const online = list.filter((s) => s.online)
       setServers(online)
       if (!fixedServer && online.length > 0) setServerId((cur) => cur ?? online[0].id)
-    })
+    }).catch(() => {})
+    return () => { current = false }
   }, [fixedServer])
 
   const load = useCallback(async () => {
     if (!serverId) return
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLoading(true)
     try {
-      setImages(await dockerApi.images(serverId))
+      const list = await dockerApi.images(serverId)
+      if (!lease.current()) return
+      setImages(list)
       setError(null)
     } catch (e) {
+      if (!lease.current()) return
       setImages([])
       setError((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [serverId])
+  }, [serverId, reads])
 
   useEffect(() => {
     load()
@@ -100,12 +119,13 @@ export default function ImagesView({ serverId: fixedServer }: { serverId?: strin
 
   const startPull = () => {
     const image = pullImage.trim()
-    if (!image || pullTargets.length === 0) return
+    if (!image || effectivePullTargets.length === 0) return
+    const targets = [...effectivePullTargets]
     setPullOpen(false)
     setJob({
       title: `拉取镜像 ${image}`,
-      servers: servers.filter((s) => pullTargets.includes(s.id)).map((s) => ({ id: s.id, name: s.name })),
-      run: (on) => streams.pull(image, pullTargets, on),
+      servers: servers.filter((s) => targets.includes(s.id)).map((s) => ({ id: s.id, name: s.name })),
+      run: (on) => streams.pull(image, targets, on),
     })
   }
 
@@ -254,7 +274,7 @@ export default function ImagesView({ serverId: fixedServer }: { serverId?: strin
         onCancel={() => setPullOpen(false)}
         onOk={startPull}
         okText="拉取"
-        okButtonProps={{ disabled: !pullImage.trim() || pullTargets.length === 0 }}
+        okButtonProps={{ disabled: !pullImage.trim() || effectivePullTargets.length === 0 }}
       >
         <Space orientation="vertical" style={{ width: '100%' }}>
           <Input
@@ -268,9 +288,10 @@ export default function ImagesView({ serverId: fixedServer }: { serverId?: strin
             mode="multiple"
             style={{ width: '100%' }}
             placeholder="拉取到哪些服务器（可多选）"
-            value={pullTargets}
+            value={effectivePullTargets}
+            disabled={!!fixedServer}
             onChange={setPullTargets}
-            options={servers.map((s) => ({ value: s.id, label: s.name }))}
+            options={servers.filter(s => !fixedServer || s.id === fixedServer).map((s) => ({ value: s.id, label: s.name }))}
           />
         </Space>
       </Modal>

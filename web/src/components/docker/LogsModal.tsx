@@ -40,7 +40,9 @@ function LogsView({ target }: { target: LogsTarget }) {
       `${proto}://${location.host}/api/servers/${target.serverId}/docker/containers/${target.containerId}/logs?tail=1000`,
     )
     ws.binaryType = 'arraybuffer'
+    let active = true
     ws.onmessage = (e) => {
+      if (!active) return
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data) as { type: string; message?: string }
         if (m.type === 'end') term.write('\r\n\x1b[90m[日志流已结束]\x1b[0m\r\n')
@@ -49,8 +51,9 @@ function LogsView({ target }: { target: LogsTarget }) {
       }
       term.write(new Uint8Array(e.data as ArrayBuffer))
     }
-    ws.onerror = () => term.write('\r\n\x1b[31m连接失败\x1b[0m\r\n')
+    ws.onerror = () => active && term.write('\r\n\x1b[31m连接失败\x1b[0m\r\n')
     return () => {
+      active = false
       ro.disconnect()
       ws.close()
       term.dispose()
@@ -79,7 +82,8 @@ function LogsView({ target }: { target: LogsTarget }) {
 }
 
 /** Live-tailing container logs (last 1000 lines, then follows). */
-export default function LogsModal({ target, onClose }: { target: LogsTarget | null; onClose: () => void }) {
+export default function LogsModal({ target: candidate, onClose, scopeServerId }: { scopeServerId?: string; target: LogsTarget | null; onClose: () => void }) {
+  const target = candidate && (!scopeServerId || candidate.serverId === scopeServerId) ? candidate : null
   return (
     <Modal
       open={target !== null}

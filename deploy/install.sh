@@ -101,6 +101,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=$BIN run --config $CONFIG
 Restart=always
 RestartSec=5

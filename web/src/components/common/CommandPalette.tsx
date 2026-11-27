@@ -1,3 +1,4 @@
+import { resolveServerDisplayIPs } from '../../utils/serverIp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Flex, Input, Modal, Typography } from 'antd'
@@ -82,7 +83,7 @@ export default function CommandPalette({ open, onClose }: Props) {
         id: `host-${s.id}`,
         group: '纳管服务器',
         label: `${s.name} · 单机工作台`,
-        keywords: `${s.name} ${s.remote_addr ?? ''} ${s.host.hostname} server host`,
+        keywords: `${s.name} ${resolveServerDisplayIPs(s).all.join(' ')} ${s.host.hostname} server host`,
         icon: <CloudServerOutlined />,
         badge: <StatusPill tone={s.online ? 'ok' : 'err'} label={s.online ? '在线' : '离线'} />,
         run: () => {

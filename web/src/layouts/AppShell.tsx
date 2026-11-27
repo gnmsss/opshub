@@ -1,3 +1,4 @@
+import { resolveServerDisplayIPs } from '../utils/serverIp'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Avatar, Badge, Button, Dropdown, Flex, Layout, Select, Spin, Tooltip } from 'antd'
@@ -530,6 +531,7 @@ function AppShellInner({ user }: { user: User }) {
               collapsed={collapsed}
               size={28}
               edition={capabilities.edition}
+              buildEdition={capabilities.build_edition}
               brandName={capabilities.ui.brand_name}
               logoSvg={capabilities.ui.logo_svg}
               hideBadge={capabilities.ui.hide_badge}
@@ -613,7 +615,7 @@ function AppShellInner({ user }: { user: User }) {
                 },
                 ...servers.map((s) => ({
                   value: s.id,
-                  label: `${s.online ? '●' : '○'} ${s.name}${s.remote_addr ? ` · ${s.remote_addr}` : ''}`,
+                  label: `${s.online ? '●' : '○'} ${s.name}${resolveServerDisplayIPs(s).primary ? ` · ${resolveServerDisplayIPs(s).primary}` : ''}`,
                 })),
               ]}
             />

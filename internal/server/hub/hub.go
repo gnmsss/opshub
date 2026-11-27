@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -67,19 +68,21 @@ type Status struct {
 	Online                bool     `json:"online"`
 	ConnectedAt           int64    `json:"connected_at,omitempty"`
 	RemoteAddr            string   `json:"remote_addr,omitempty"`
+	TransportPeer         string   `json:"transport_peer,omitempty"`
 	Metrics               *Metrics `json:"metrics,omitempty"`
 	ControlTunnelAttached bool     `json:"-"`
 }
 
 type conn struct {
-	ctx         context.Context
-	cancel      context.CancelFunc
-	orgID       string
-	connectedAt time.Time
-	remoteAddr  string
-	metrics     *Metrics
-	agg         minuteAgg
-	diskAgg     diskMinuteAgg
+	ctx           context.Context
+	cancel        context.CancelFunc
+	orgID         string
+	connectedAt   time.Time
+	remoteAddr    string
+	transportPeer string
+	metrics       *Metrics
+	agg           minuteAgg
+	diskAgg       diskMinuteAgg
 	// stream + sendMu serialize all outbound ConnectResponse frames (Welcome, RotateCertNotice).
 	stream agentv1.AgentService_ConnectServer
 	sendMu sync.Mutex
@@ -103,22 +106,23 @@ func (c *conn) send(msg *agentv1.ConnectResponse) error {
 type Hub struct {
 	agentv1.UnimplementedAgentServiceServer
 
-	store   *store.Store
-	log     *slog.Logger
-	quotaMu sync.RWMutex
-	quota   entitlementdomain.QuotaGuard
-	busMu   sync.RWMutex
-	bus     *eventbus.Bus
-	mtlsMu   sync.RWMutex
-	mtlsCfg  MTLSConfig
+	store         *store.Store
+	log           *slog.Logger
+	quotaMu       sync.RWMutex
+	quota         entitlementdomain.QuotaGuard
+	busMu         sync.RWMutex
+	bus           *eventbus.Bus
+	mtlsMu        sync.RWMutex
+	mtlsCfg       MTLSConfig
 	routeMu       sync.RWMutex
 	routeReg      ha.AgentRouteRegistry
 	nodeID        string
 	peerAddr      string
 	quiesceWrites atomic.Bool
 
-	mu    sync.RWMutex
-	conns map[string]*conn
+	mu             sync.RWMutex
+	conns          map[string]*conn
+	trustedProxies []netip.Prefix
 }
 
 // SetQuiesceWrites pauses or resumes control-plane database writes from agent
@@ -208,7 +212,7 @@ func (h *Hub) Status(id string) Status {
 		return Status{}
 	}
 	return Status{
-		Online: true, ConnectedAt: c.connectedAt.Unix(), RemoteAddr: c.remoteAddr, Metrics: c.metrics,
+		Online: true, ConnectedAt: c.connectedAt.Unix(), RemoteAddr: c.remoteAddr, TransportPeer: c.transportPeer, Metrics: c.metrics,
 		// Observe the current connection and tunnel liveness only. An
 		// attached tunnel does not prove that any specific RPC succeeds.
 		ControlTunnelAttached: c.ctx != nil && c.ctx.Err() == nil && c.control != nil &&
@@ -412,7 +416,7 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
-	c := &conn{ctx: ctx, cancel: cancel, orgID: srv.OrgID, connectedAt: time.Now(), remoteAddr: remoteAddr(stream.Context()), connectTLS: isDirectTLS(stream.Context()), stream: stream}
+	c := &conn{ctx: ctx, cancel: cancel, orgID: srv.OrgID, connectedAt: time.Now(), remoteAddr: h.connectionAddress(stream.Context()), transportPeer: socketPeer(stream.Context()), connectTLS: isDirectTLS(stream.Context()), stream: stream}
 
 	h.mu.Lock()
 	if old, ok := h.conns[srv.ID]; ok {

@@ -1,3 +1,4 @@
+import { useRequestScope } from '../hooks/useRequestScope'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
@@ -263,6 +264,7 @@ function isArchive(f: FileEntry) {
 
 export default function FileManager({ serverId, online = true, initialPath = '/' }: Props) {
   const { message } = App.useApp()
+  const actions = useRequestScope(serverId)
   const [path, setPath] = useState(initialPath)
   const [entries, setEntries] = useState<FileEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -527,7 +529,9 @@ export default function FileManager({ serverId, online = true, initialPath = '/'
   }
 
   const doSearch = async () => {
+    const lease = actions.begin()
     const v = await searchForm.validateFields()
+    if (!lease.current()) return
     if (!v.name_pattern?.trim() && !v.content_query?.trim()) {
       message.warning('请至少填写文件名匹配或文件内容关键字')
       return
@@ -553,7 +557,9 @@ export default function FileManager({ serverId, online = true, initialPath = '/'
   }
 
   const doRemoteDownload = async () => {
+    const lease = actions.begin()
     const v = await dlForm.validateFields()
+    if (!lease.current()) return
     setDlBusy(true)
     try {
       const res = await wave2Api.downloadURLToServer(serverId, {
@@ -1314,7 +1320,9 @@ export default function FileManager({ serverId, online = true, initialPath = '/'
         width={680}
         onCancel={() => setDistOpen(false)}
         onOk={async () => {
-          const v = await distForm.validateFields()
+          const lease = actions.begin()
+    const v = await distForm.validateFields()
+    if (!lease.current()) return
           setDistBusy(true)
           try {
             const res = await wave5Api.distributeFiles({

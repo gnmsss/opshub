@@ -409,9 +409,13 @@ func (r *Repository) ResolveEvent(ctx context.Context, orgID, id string, resolve
 	return r.GetEvent(ctx, orgID, id)
 }
 
-func (r *Repository) ActiveAlertCounts(ctx context.Context, orgID string) (domain.ActiveAlertCounts, error) {
+func (r *Repository) ActiveAlertCounts(ctx context.Context, orgID string, serverIDs ...string) (domain.ActiveAlertCounts, error) {
 	if orgID == "" {
 		orgID = domain.DefaultOrgID
+	}
+	serverID := ""
+	if len(serverIDs) > 0 {
+		serverID = strings.TrimSpace(serverIDs[0])
 	}
 	var out domain.ActiveAlertCounts
 	err := r.db.QueryRowContext(ctx, `
@@ -421,8 +425,8 @@ func (r *Repository) ActiveAlertCounts(ctx context.Context, orgID string) (domai
 			COALESCE(SUM(CASE WHEN severity = 'warning' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN severity = 'info' THEN 1 ELSE 0 END), 0)
 		FROM alert_events
-		WHERE org_id = ? AND state = 'firing'`,
-		orgID,
+		WHERE org_id = ? AND state = 'firing' AND (? = '' OR server_id = ?)`,
+		orgID, serverID, serverID,
 	).Scan(&out.ActiveTotal, &out.Critical, &out.Warning, &out.Info)
 	return out, err
 }

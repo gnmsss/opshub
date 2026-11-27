@@ -29,9 +29,20 @@ type Env struct {
 
 const ContainerName = "opshub-nginx"
 
+func ValidNativePaths(mode, bin, confDir string) bool {
+	if mode != "native" {
+		return bin == "" && confDir == ""
+	}
+	return (bin == "" || sitedomain.ValidNginxPath(bin)) && (confDir == "" || sitedomain.ValidNginxPath(confDir))
+}
+
 func ResolveEnv(e *store.WebEnv) *Env {
 	if e.Mode == "native" {
-		return &Env{WebEnv: e, ConfDir: "/etc/nginx/conf.d", WAFDir: "/etc/nginx/opshub-waf", CertRoot: "/etc/nginx/opshub-certs",
+		confDir := e.NginxConfDir
+		if confDir == "" {
+			confDir = "/etc/nginx/conf.d"
+		}
+		return &Env{WebEnv: e, ConfDir: confDir, WAFDir: "/etc/nginx/opshub-waf", CertRoot: "/etc/nginx/opshub-certs",
 			WebRoot: "/var/www", LogDir: "/var/log/nginx", AcmeRoot: "/var/lib/opshub/acme"}
 	}
 	b := e.BaseDir
@@ -48,10 +59,16 @@ func (e *Env) Dirs() []string {
 	return dirs
 }
 
-// NginxCmd returns argv to run an nginx command (e.g. "-t", "-s reload").
+// NginxCmd uses the binary's compiled default main configuration. Native
+// instances started with a different `-c` configuration are not managed here;
+// preflight never substitutes a different installation's main config.
 func (e *Env) NginxCmd(args ...string) []string {
 	if e.Mode == "native" {
-		return append([]string{"nginx"}, args...)
+		bin := e.NginxBin
+		if bin == "" {
+			bin = "nginx"
+		}
+		return append([]string{bin}, args...)
 	}
 	return append([]string{"docker", "exec", ContainerName, "nginx"}, args...)
 }
@@ -93,11 +110,11 @@ map $http_upgrade $opshub_connection_upgrade {
 // ---- validation ----
 
 var (
-	domainRe      = regexp.MustCompile(`^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	safePathRe    = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
-	docTokenRe    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
-	extTokenRe    = regexp.MustCompile(`^[A-Za-z0-9]{1,16}$`)
-	safeZoneRe    = regexp.MustCompile(`[^a-zA-Z0-9_]`)
+	domainRe   = regexp.MustCompile(`^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	safePathRe = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]*$`)
+	docTokenRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+	extTokenRe = regexp.MustCompile(`^[A-Za-z0-9]{1,16}$`)
+	safeZoneRe = regexp.MustCompile(`[^a-zA-Z0-9_]`)
 	// Characters that would let a URL break out of an nginx directive.
 	unsafeURL = regexp.MustCompile(`[\s;{}'"\\#` + "`" + `\r\n\x00]`)
 	BaseDirRe = safePathRe
@@ -590,11 +607,23 @@ server {
 
 // nginxAtLeast reports whether version "1.27.3" >= major.minor.patch.
 func nginxAtLeast(version string, want [3]int) bool {
-	parts := strings.SplitN(version, ".", 3)
+	parts := strings.Split(version, ".")
 	for i := 0; i < 3; i++ {
 		v := 0
 		if i < len(parts) {
-			v, _ = strconv.Atoi(strings.TrimFunc(parts[i], func(r rune) bool { return r < '0' || r > '9' }))
+			part := parts[i]
+			n := 0
+			for n < len(part) && part[n] >= '0' && part[n] <= '9' {
+				n++
+			}
+			if n == 0 {
+				return false
+			}
+			var err error
+			v, err = strconv.Atoi(part[:n])
+			if err != nil {
+				return false
+			}
 		}
 		if v != want[i] {
 			return v > want[i]

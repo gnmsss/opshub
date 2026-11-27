@@ -21,6 +21,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	agentv1 "opshub/gen/opshub/agent/v1"
+	"opshub/internal/app"
 	entitlementapp "opshub/internal/modules/entitlement/app"
 	entitlementdomain "opshub/internal/modules/entitlement/domain"
 	entitlementinfra "opshub/internal/modules/entitlement/infra"
@@ -53,7 +54,7 @@ func entitlementFixture(t *testing.T) (*API, http.Handler, string, ed25519.Priva
 	}
 	adapter := entitlementinfra.NewStoreAdapter(st)
 	entSvc := entitlementapp.NewService(
-		entitlementapp.Config{Version: "1.0.0-test"},
+		entitlementapp.Config{Version: "1.0.0-test", BuildEdition: app.BuildEdition},
 		entitlementdomain.NewEd25519LicenseVerifier(pub),
 		adapter,
 		adapter,
@@ -94,7 +95,7 @@ func TestPublicBootstrapAndCapabilitiesSchema(t *testing.T) {
 	if err := json.Unmarshal(bootRec.Body.Bytes(), &bootMap); err != nil {
 		t.Fatalf("unmarshal bootstrap: %v", err)
 	}
-	if len(bootMap) != 6 || bootMap["brand_name"] != "OpsHub" || bootMap["edition"] != "ce" || bootMap["default_theme"] != "dark" || bootMap["setup_required"] != false {
+	if len(bootMap) != 7 || bootMap["build_edition"] != app.BuildEdition || bootMap["brand_name"] != "OpsHub" || bootMap["edition"] != "ce" || bootMap["default_theme"] != "dark" || bootMap["setup_required"] != false {
 		t.Fatalf("unexpected bootstrap payload: %+v", bootMap)
 	}
 	drivers, ok := bootMap["supported_db_drivers"].([]any)
@@ -126,7 +127,7 @@ func TestPublicBootstrapAndCapabilitiesSchema(t *testing.T) {
 	if err := json.Unmarshal(capRec.Body.Bytes(), &snap); err != nil {
 		t.Fatalf("unmarshal capabilities: %v", err)
 	}
-	if snap.Edition != "ce" || snap.OrgID != "default" || snap.Version != "1.0.0-test" {
+	if string(snap.BuildEdition) != app.BuildEdition || snap.Edition != "ce" || snap.OrgID != "default" || snap.Version != "1.0.0-test" {
 		t.Fatalf("unexpected top-level capabilities: %+v", snap)
 	}
 	if snap.Quotas.ManagedHosts.Used != 0 || snap.Quotas.ManagedHosts.Limit != 3 || !snap.Quotas.ManagedHosts.SoftLimited || !snap.Quotas.ManagedHosts.CanAdd || snap.Quotas.ManagedHosts.Exceeded {
@@ -224,8 +225,13 @@ func TestLicenseEndpointsAndQuotaGuardLifecycle(t *testing.T) {
 		t.Fatalf("install license status=%d body=%s", instRec.Code, instRec.Body.String())
 	}
 	var eeSnap entitlementdomain.CapabilitiesSnapshot
-	if err := json.Unmarshal(instRec.Body.Bytes(), &eeSnap); err != nil || eeSnap.Edition != "ee" || !eeSnap.Quotas.ManagedHosts.CanAdd {
+	if err := json.Unmarshal(instRec.Body.Bytes(), &eeSnap); err != nil || string(eeSnap.BuildEdition) != app.BuildEdition || eeSnap.Edition != "ee" || !eeSnap.Quotas.ManagedHosts.CanAdd {
 		t.Fatalf("expected EE unlimited capabilities, got %s", instRec.Body.String())
+	}
+	licensedBootstrap := doJSON(handler, http.MethodGet, "/api/public/bootstrap", "", "")
+	var licensed entitlementdomain.PublicBootstrap
+	if err := json.Unmarshal(licensedBootstrap.Body.Bytes(), &licensed); err != nil || licensed.Edition != "ee" || string(licensed.BuildEdition) != app.BuildEdition {
+		t.Fatal("licensed bootstrap build identity", licensed, err)
 	}
 
 	// Attempting to install an already-expired signed license returns 422 and preserves active EE license

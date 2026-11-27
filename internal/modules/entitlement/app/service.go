@@ -15,6 +15,8 @@ import (
 
 // Config configures the entitlement application service.
 type Config struct {
+	// BuildEdition is injected by the composition root; it never grants features.
+	BuildEdition string
 	Version      string
 	OrgID        string
 	BrandName    string
@@ -34,6 +36,9 @@ type Service struct {
 
 // NewService creates an entitlement Service with safe CE defaults.
 func NewService(cfg Config, verifier domain.LicenseVerifier, usage domain.UsageCounter, repo domain.LicenseRepository) *Service {
+	if cfg.BuildEdition != "ee" {
+		cfg.BuildEdition = "ce"
+	}
 	if cfg.Version == "" {
 		cfg.Version = version.Version
 	}
@@ -194,6 +199,7 @@ func (s *Service) Bootstrap(ctx context.Context) (*domain.PublicBootstrap, error
 	}
 	brandName, defaultTheme := s.resolveUISettings(ctx)
 	out := &domain.PublicBootstrap{
+		BuildEdition:          domain.Edition(s.cfg.BuildEdition),
 		BrandName:             brandName,
 		Edition:               ev.edition,
 		DefaultTheme:          defaultTheme,
@@ -269,9 +275,10 @@ func (s *Service) Capabilities(ctx context.Context, actor domain.ActorSnapshot) 
 	}
 
 	return &domain.CapabilitiesSnapshot{
-		Edition: ev.edition,
-		Version: s.cfg.Version,
-		OrgID:   orgID,
+		BuildEdition: domain.Edition(s.cfg.BuildEdition),
+		Edition:      ev.edition,
+		Version:      s.cfg.Version,
+		OrgID:        orgID,
 		Quotas: domain.QuotasSnapshot{
 			ManagedHosts: domain.NewQuotaMetric(hostsUsed, ev.hostLimit, ev.hostSoftLim),
 			AdminSeats:   domain.NewQuotaMetric(seatsUsed, ev.seatLimit, ev.seatSoftLim),

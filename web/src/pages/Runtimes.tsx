@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { effectiveServerId } from '../hostScope.mjs'
+import { useRequestScope } from '../hooks/useRequestScope'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
   App,
   Button,
@@ -72,11 +74,21 @@ function defaultArgvFor(lang: RuntimeLanguage): string[] {
 }
 
 export default function RuntimesPage() {
+  const { scopeServerId } = useHostScope()
+  return <ScopedRuntimesPage key={scopeServerId} />
+}
+
+function ScopedRuntimesPage() {
   const { message } = App.useApp()
   const { servers, scopeServerId } = useHostScope()
 
   const onlineServers = useMemo(() => servers.filter((s) => s.online), [servers])
-  const [selectedServerId, setSelectedServerId] = useState<string>('')
+  const [localServerId, setSelectedServerId] = useState<string>('')
+  const selectedServerId = effectiveServerId(scopeServerId, localServerId || onlineServers[0]?.id || servers[0]?.id) || ''
+  const reads = useRequestScope(selectedServerId)
+  const actions = useRequestScope(selectedServerId)
+  const iniReads = useRequestScope(selectedServerId)
+  const logReads = useRequestScope(selectedServerId)
   const [activeTab, setActiveTab] = useState<'runtimes' | 'instances'>('runtimes')
   const [langFilter, setLangFilter] = useState<'all' | RuntimeLanguage>('all')
 
@@ -121,17 +133,12 @@ export default function RuntimesPage() {
 
   const serverMap = useMemo(() => new Map(servers.map((s) => [s.id, s])), [servers])
 
-  // Keep selected server in sync with global HostScope or first available server.
-  useEffect(() => {
-    if (scopeServerId !== 'all') {
-      setSelectedServerId(scopeServerId)
-      return
-    }
-    setSelectedServerId((prev) => {
-      if (prev && servers.some((s) => s.id === prev)) return prev
-      return onlineServers[0]?.id ?? servers[0]?.id ?? ''
-    })
-  }, [scopeServerId, servers, onlineServers])
+  useLayoutEffect(() => {
+    setRuntimes([]); setInstances([]); setInstallOpen(false); setPhpIniTarget(null)
+    setUninstallTarget(null); setInstanceModalOpen(false); setEditingInstance(null)
+    setLogInstance(null); setLogText(''); setDeleteInstanceTarget(null)
+    setDetecting(false); setInstalling(false); setPhpIniSaving(false); setInstanceSaving(false)
+  }, [selectedServerId])
 
   const loadCatalog = useCallback(async () => {
     try {
@@ -143,6 +150,8 @@ export default function RuntimesPage() {
   }, [])
 
   const loadData = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLoading(true)
     try {
       const [instList, rtList] = await Promise.all([
@@ -151,14 +160,15 @@ export default function RuntimesPage() {
         ),
         selectedServerId ? wave2Api.listServerRuntimes(selectedServerId) : Promise.resolve([]),
       ])
+      if (!lease.current()) return
       setInstances(Array.isArray(instList) ? instList : [])
       setRuntimes(Array.isArray(rtList) ? rtList : [])
     } catch {
       // handled globally
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [scopeServerId, selectedServerId])
+  }, [scopeServerId, selectedServerId, reads])
 
   useEffect(() => {
     void loadCatalog()
@@ -170,15 +180,18 @@ export default function RuntimesPage() {
 
   const handleDetect = async () => {
     if (!selectedServerId) return
+    const lease = reads.begin()
+    if (!lease.current()) return
     setDetecting(true)
     try {
       const list = await wave2Api.detectServerRuntimes(selectedServerId)
+      if (!lease.current()) return
       setRuntimes(Array.isArray(list) ? list : [])
       message.success(`探测完成，发现 ${Array.isArray(list) ? list.length : 0} 个运行环境`)
     } catch {
       // handled globally
     } finally {
-      setDetecting(false)
+      if (lease.current()) setDetecting(false)
     }
   }
 
@@ -193,48 +206,57 @@ export default function RuntimesPage() {
 
   const handleInstallSubmit = async () => {
     if (!selectedServerId) return
+    const lease = actions.begin()
     const v = await installForm.validateFields()
+    if (!lease.current()) return
     setInstalling(true)
     try {
       await wave2Api.installServerRuntime(selectedServerId, v)
+      if (!lease.current()) return
       message.success(`已安装 ${LANG_LABEL[v.language]} ${v.version} (${v.mode === 'docker' ? '容器' : '本机'})`)
       setInstallOpen(false)
       await loadData()
     } catch {
       // handled globally
     } finally {
-      setInstalling(false)
+      if (lease.current()) setInstalling(false)
     }
   }
 
   const openPHPINI = async (rt: RuntimeInstallation) => {
+    const lease = iniReads.begin()
+    if (!lease.current()) return
     setPhpIniTarget(rt)
     setPhpIniLoading(true)
     setPhpIniPath('')
     try {
       const res = await wave2Api.getPHPINI(rt.server_id, rt.id)
+      if (!lease.current()) return
       setPhpIniPath(res.path || '')
       phpIniForm.setFieldsValue(res.config)
     } catch {
-      setPhpIniTarget(null)
+      if (lease.current()) setPhpIniTarget(null)
     } finally {
-      setPhpIniLoading(false)
+      if (lease.current()) setPhpIniLoading(false)
     }
   }
 
   const savePHPINI = async () => {
     if (!phpIniTarget) return
+    const lease = actions.begin()
     const v = await phpIniForm.validateFields()
+    if (!lease.current()) return
     setPhpIniSaving(true)
     try {
       await wave2Api.updatePHPINI(phpIniTarget.server_id, phpIniTarget.id, v)
+      if (!lease.current()) return
       message.success('php.ini 参数已更新并生效')
       setPhpIniTarget(null)
       await loadData()
     } catch {
       // handled globally
     } finally {
-      setPhpIniSaving(false)
+      if (lease.current()) setPhpIniSaving(false)
     }
   }
 
@@ -281,7 +303,9 @@ export default function RuntimesPage() {
   }
 
   const submitInstance = async () => {
+    const lease = actions.begin()
     const v = await instanceForm.validateFields()
+    if (!lease.current() || (scopeServerId !== 'all' && (editingInstance?.server_id || v.server_id) !== scopeServerId)) return
     const argv = String(v.start_argv_lines ?? '')
       .split('\n')
       .map((s) => s.trim())
@@ -310,6 +334,7 @@ export default function RuntimesPage() {
           auto_restart: Boolean(v.auto_restart),
           ...(v.clear_env ? { clear_env: true } : envMap ? { env: envMap } : {}),
         })
+        if (!lease.current()) return
         message.success(`托管应用 ${v.name} 已更新`)
       } else {
         await wave2Api.createAppInstance({
@@ -325,6 +350,7 @@ export default function RuntimesPage() {
           auto_restart: Boolean(v.auto_restart),
           ...(envMap ? { env: envMap } : {}),
         })
+        if (!lease.current()) return
         message.success(`托管应用 ${v.name} 已创建`)
       }
       setInstanceModalOpen(false)
@@ -332,35 +358,41 @@ export default function RuntimesPage() {
     } catch {
       // handled globally
     } finally {
-      setInstanceSaving(false)
+      if (lease.current()) setInstanceSaving(false)
     }
   }
 
   const handleControlInstance = async (inst: AppInstance, action: 'start' | 'stop' | 'restart') => {
+    const lease = actions.begin()
+    if (!lease.current()) return
     setBusyInstanceId(inst.id)
     try {
       await wave2Api.controlAppInstance(inst.id, action)
+      if (!lease.current()) return
       const label = action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'
       message.success(`已执行 ${label}：${inst.name}`)
       await loadData()
     } catch {
       // handled globally
     } finally {
-      setBusyInstanceId(null)
+      if (lease.current()) setBusyInstanceId(null)
     }
   }
 
   const loadInstanceLogs = useCallback(async (inst: AppInstance, lines: number) => {
+    const lease = logReads.begin()
+    if (!lease.current()) return
     setLogLoading(true)
     try {
       const res = await wave2Api.appInstanceLogs(inst.id, lines)
+      if (!lease.current()) return
       setLogText(res.log || '')
     } catch (e) {
-      setLogText(`读取日志失败：${(e as Error).message}`)
+      if (lease.current()) setLogText(`读取日志失败：${(e as Error).message}`)
     } finally {
-      setLogLoading(false)
+      if (lease.current()) setLogLoading(false)
     }
-  }, [])
+  }, [logReads])
 
   const openLogs = (inst: AppInstance) => {
     setLogInstance(inst)
@@ -493,6 +525,7 @@ export default function RuntimesPage() {
                 placeholder="选择查看的主机"
                 value={selectedServerId || undefined}
                 onChange={setSelectedServerId}
+                disabled={scopeServerId !== 'all'}
                 options={servers.map((s) => ({
                   value: s.id,
                   label: `${s.name}${s.online ? '' : ' (离线)'}`,
@@ -859,8 +892,8 @@ export default function RuntimesPage() {
             <Col span={12}>
               <Form.Item name="server_id" label="部署主机" rules={[{ required: true, message: '请选择主机' }]}>
                 <Select
-                  disabled={Boolean(editingInstance)}
-                  options={servers.map((s) => ({
+                  disabled={Boolean(editingInstance) || scopeServerId !== 'all'}
+                  options={servers.filter(s => scopeServerId === 'all' || s.id === scopeServerId).map((s) => ({
                     value: s.id,
                     label: `${s.name}${s.online ? '' : ' (离线)'}`,
                   }))}
@@ -1049,7 +1082,10 @@ export default function RuntimesPage() {
         onCancel={() => setUninstallTarget(null)}
         onConfirm={async () => {
           if (!uninstallTarget) return
+          const lease = actions.begin()
+          if (!lease.current()) return
           await wave2Api.uninstallServerRuntime(uninstallTarget.server_id, uninstallTarget.id)
+          if (!lease.current()) return
           message.success('已卸载运行环境')
           setUninstallTarget(null)
           await loadData()
@@ -1066,7 +1102,10 @@ export default function RuntimesPage() {
         onCancel={() => setDeleteInstanceTarget(null)}
         onConfirm={async () => {
           if (!deleteInstanceTarget) return
+          const lease = actions.begin()
+          if (!lease.current()) return
           await wave2Api.deleteAppInstance(deleteInstanceTarget.id)
+          if (!lease.current()) return
           message.success(`已删除应用 ${deleteInstanceTarget.name}`)
           setDeleteInstanceTarget(null)
           await loadData()

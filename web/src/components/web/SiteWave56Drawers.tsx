@@ -1,3 +1,4 @@
+import { useRequestScope } from '../../hooks/useRequestScope'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   App,
@@ -29,6 +30,7 @@ import EEFeaturePreview from '../common/EEFeaturePreview'
 import StatusPill from '../common/StatusPill'
 
 export function SiteLiveLogsDrawer({ site, onClose }: { site: Site | null; onClose: () => void }) {
+  const actions = useRequestScope(site?.id)
   const { message } = App.useApp()
   const [logType, setLogType] = useState<'access' | 'error'>('access')
   const [query, setQuery] = useState('')
@@ -79,7 +81,9 @@ export function SiteLiveLogsDrawer({ site, onClose }: { site: Site | null; onClo
 
   const saveRotate = async () => {
     if (!site) return
+    const lease = actions.begin()
     const v = await rotateForm.validateFields()
+    if (!lease.current()) return
     try {
       const res = await wave5Api.configureSiteLogRotate(site.id, v)
       message.success(`已配置日志轮转：${res.config_path}`)
@@ -178,6 +182,7 @@ export function SiteLiveLogsDrawer({ site, onClose }: { site: Site | null; onClo
 
 export function SiteFullBackupModal({ site, onClose }: { site: Site | null; onClose: () => void }) {
   const { message } = App.useApp()
+  const reads = useRequestScope(site?.id)
   const [storages, setStorages] = useState<BackupStorage[]>([])
   const [records, setRecords] = useState<BackupRecord[]>([])
   const [storageId, setStorageId] = useState<number>()
@@ -186,11 +191,14 @@ export function SiteFullBackupModal({ site, onClose }: { site: Site | null; onCl
 
   const load = useCallback(async () => {
     if (!site) return
+    const lease = reads.begin()
+    if (!lease.current()) return
     const [sts, recs] = await Promise.all([backupApi.storages(), backupApi.records()])
+    if (!lease.current()) return
     setStorages(sts)
     setStorageId((cur) => cur ?? sts[0]?.id)
     setRecords(recs.filter((r) => String(r.kind) === 'site' && r.server_id === site.server_id))
-  }, [site])
+  }, [site, reads])
 
   useEffect(() => {
     if (site) void load()

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRequestScope } from '../../hooks/useRequestScope'
+import { useScopedModal } from '../../hooks/useScopedModal'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
   App,
   Badge,
@@ -84,7 +86,9 @@ function Ports({ ports }: { ports: Container['ports'] }) {
 
 /** Containers across all servers, or of one server when serverId is set. */
 export default function ContainersView({ serverId }: { serverId?: string }) {
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
+  const modal = useScopedModal(serverId)
+  const reads = useRequestScope(serverId)
   const [containers, setContainers] = useState<Container[]>([])
   const [servers, setServers] = useState<ServerDocker[]>([])
   const [stats, setStats] = useState<Record<string, ContainerStats>>({})
@@ -100,17 +104,24 @@ export default function ContainersView({ serverId }: { serverId?: string }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [recreateTarget, setRecreateTarget] = useState<Container | null>(null)
 
+  useLayoutEffect(() => {
+    setContainers([]); setServers([]); setSelected([]); setStats({}); setServerFilter(undefined)
+    setLogs(null); setExec(null); setRecreateTarget(null); setCreateOpen(false); setLoading(true)
+  }, [serverId])
   const load = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     try {
       const res = await dockerApi.overview(serverId)
+      if (!lease.current()) return
       setContainers(res.containers)
       setServers(res.servers)
     } catch (e) {
-      message.error((e as Error).message)
+      if (lease.current()) message.error((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [serverId, message])
+  }, [serverId, message, reads])
 
   useEffect(() => {
     load()
@@ -138,7 +149,7 @@ export default function ContainersView({ serverId }: { serverId?: string }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return containers
-      .filter((c) => !serverFilter || c.server_id === serverFilter)
+      .filter((c) => serverId ? c.server_id === serverId : !serverFilter || c.server_id === serverFilter)
       .filter((c) =>
         stateFilter === 'all' ? true : stateFilter === 'running' ? c.state === 'running' : c.state !== 'running',
       )
@@ -150,7 +161,7 @@ export default function ContainersView({ serverId }: { serverId?: string }) {
           (c.project ?? '').toLowerCase().includes(q),
       )
       .sort((a, b) => a.server_name.localeCompare(b.server_name) || a.name.localeCompare(b.name))
-  }, [containers, search, serverFilter, stateFilter])
+  }, [containers, search, serverFilter, stateFilter, serverId])
 
   const byImage = useMemo(() => {
     const m = new Map<string, Container[]>()
@@ -565,7 +576,7 @@ export default function ContainersView({ serverId }: { serverId?: string }) {
         />
       )}
 
-      <LogsModal target={logs} onClose={() => setLogs(null)} />
+      <LogsModal scopeServerId={serverId} target={logs} onClose={() => setLogs(null)} />
       <Modal
         open={exec !== null}
         onCancel={() => setExec(null)}

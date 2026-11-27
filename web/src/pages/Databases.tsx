@@ -1,3 +1,4 @@
+import { useRequestScope } from '../hooks/useRequestScope'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { App, Button, Card, Col, Flex, Row, Space, Table, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -14,6 +15,11 @@ import InstanceDrawer from '../components/db/InstanceDrawer'
 import { useHostScope } from '../contexts/HostScopeContext'
 
 export default function DatabasesPage() {
+  const { scopeServerId } = useHostScope()
+  return <ScopedDatabasesPage key={scopeServerId} />
+}
+
+function ScopedDatabasesPage() {
   const { message } = App.useApp()
   const { scopeServerId } = useHostScope()
   const [list, setList] = useState<DBInstance[]>([])
@@ -21,16 +27,20 @@ export default function DatabasesPage() {
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<DBInstance | null>(null)
   const [removing, setRemoving] = useState<DBInstance | null>(null)
+  const reads = useRequestScope(scopeServerId)
 
   const load = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     try {
-      setList(await dbApi.instances())
+      const list = await dbApi.instances()
+      if (lease.current()) setList(list)
     } catch (e) {
       message.error((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [message])
+  }, [message, reads])
 
   useEffect(() => {
     void load()
@@ -161,6 +171,7 @@ export default function DatabasesPage() {
       </Row>
 
       <AddInstanceModal
+        scopeServerId={scopeServerId}
         open={adding}
         onClose={(added) => {
           setAdding(false)

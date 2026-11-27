@@ -1,4 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+
+import { useLocation, useNavigate } from 'react-router'
+import { hostScopeLocation, serverIdFromPath } from '../hostScope.mjs'
+import { useRequestScope } from '../hooks/useRequestScope'
 
 import { api, type Server } from '../api'
 
@@ -18,22 +22,30 @@ const HostScopeContext = createContext<HostScopeContextValue | null>(null)
 export function HostScopeProvider({ children }: { children: ReactNode }) {
   const [servers, setServers] = useState<Server[]>([])
   const [loading, setLoading] = useState(true)
-  const [scopeServerId, setScopeServerIdState] = useState<HostScopeValue>('all')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const routeServerId = serverIdFromPath(location.pathname)
+  const [localScope, setScopeServerIdState] = useState<HostScopeValue>('all')
+  const scopeServerId = routeServerId ?? localScope
+  const reads = useRequestScope('servers')
+  useLayoutEffect(() => {
+    if (routeServerId) setScopeServerIdState(routeServerId)
+  }, [routeServerId])
 
   const refreshServers = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     try {
       const list = await api.listServers()
+      if (!lease.current()) return
       setServers(list)
-      setScopeServerIdState((prev) => {
-        if (prev === 'all') return 'all'
-        return list.some((s) => s.id === prev) ? prev : 'all'
-      })
+
     } catch {
       /* keep previous list */
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [])
+  }, [reads])
 
   useEffect(() => {
     void refreshServers()
@@ -44,8 +56,11 @@ export function HostScopeProvider({ children }: { children: ReactNode }) {
   }, [refreshServers])
 
   const setScopeServerId = useCallback((id: HostScopeValue) => {
-    setScopeServerIdState(id || 'all')
-  }, [])
+    const next = id || 'all'
+    setScopeServerIdState(next)
+    const destination = hostScopeLocation(location.pathname, location.search, next)
+    if (destination) navigate(destination)
+  }, [location.pathname, location.search, navigate])
 
   const selectedServer = useMemo(
     () => (scopeServerId === 'all' ? null : servers.find((s) => s.id === scopeServerId) ?? null),

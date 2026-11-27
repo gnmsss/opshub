@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { effectiveServerId } from '../../hostScope.mjs'
+import { useRequestScope } from '../../hooks/useRequestScope'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { App, Button, Form, Input, InputNumber, Modal, Radio, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 
 import { api, dbApi, type DBCandidate, type DBType, type Server } from '../../api'
@@ -14,10 +16,15 @@ const DEFAULT_PORT: Record<DBType, number> = { mysql: 3306, postgres: 5432, redi
 const DEFAULT_USER: Record<DBType, string> = { mysql: 'root', postgres: 'postgres', redis: '', mongodb: 'root' }
 
 /** Register a database: adopt a discovered container, or connect by address. */
-export default function AddInstanceModal({ open, onClose }: { open: boolean; onClose: (added: boolean) => void }) {
+export default function AddInstanceModal({ open, onClose, scopeServerId = 'all' }: { scopeServerId?: string; open: boolean; onClose: (added: boolean) => void }) {
   const { message } = App.useApp()
   const [servers, setServers] = useState<Server[]>([])
-  const [serverId, setServerId] = useState<string>()
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [localServerId, setServerId] = useState<string>()
+  const serverId = effectiveServerId(scopeServerId, localServerId)
+  const targetServer = servers.find(s => s.id === serverId)
+  const targetOnline = Boolean(targetServer?.online) && !serverError
+  const actions = useRequestScope(`${open}:${serverId}`)
   const [cands, setCands] = useState<DBCandidate[] | null>(null)
   const [candErr, setCandErr] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -26,27 +33,47 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
   const [form] = Form.useForm()
   const type: DBType = Form.useWatch('type', form) ?? 'mysql'
 
+  useLayoutEffect(() => {
+    setCands(null); setCandErr(null); setPwFor(null); setManualPw(''); setBusy(null)
+    form.resetFields()
+    form.setFieldsValue({ type: 'mysql', host: '127.0.0.1', port: 3306, username: 'root' })
+  }, [serverId, open, form])
+
   useEffect(() => {
     if (!open) return
+    let current = true
+    setServers([])
+    setServerError(null)
     api.listServers().then((list) => {
+      if (!current) return
       const online = list.filter((s) => s.online)
-      setServers(online)
-      setServerId((cur) => cur ?? online[0]?.id)
+      setServers(list)
+      setServerId((cur) => online.some(s => s.id === cur) ? cur : online[0]?.id)
+    }).catch((e: Error) => {
+      if (!current) return
+      setServers([])
+      setServerError(`无法读取主机列表：${e.message}`)
     })
     form.setFieldsValue({ type: 'mysql', host: '127.0.0.1', port: 3306, username: 'root' })
+    return () => { current = false }
   }, [open, form])
 
   useEffect(() => {
-    if (!open || !serverId) return
+    if (!open || !serverId || !targetOnline) return
+    let current = true
     setCands(null)
     setCandErr(null)
     dbApi
       .discover(serverId)
-      .then(setCands)
-      .catch((e: Error) => setCandErr(e.message))
-  }, [open, serverId])
+      .then(rows => { if (current) setCands(rows) })
+      .catch((e: Error) => { if (current) setCandErr(e.message) })
+    return () => { current = false }
+  }, [open, serverId, targetOnline])
 
   const adopt = async (c: DBCandidate, password = '') => {
+    if (!serverId || !targetOnline || !cands?.includes(c)) return
+    const lease = actions.begin()
+    if (!lease.current()) return
     setBusy(c.container)
     try {
       await dbApi.create({
@@ -58,30 +85,35 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
         password,
         from_container: true,
       })
+      if (!lease.current()) return
       message.success(`已添加 ${c.container}`)
       setPwFor(null)
       onClose(true)
     } catch (e) {
+      if (!lease.current()) return
       const msg = (e as Error).message
       // No password in the container config: ask for it.
       if (!password && !c.has_password) setPwFor(c)
       else message.error(msg)
     } finally {
-      setBusy(null)
+      if (lease.current()) setBusy(null)
     }
   }
 
   const addManual = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current() || !serverId || !targetOnline) return
     setBusy('manual')
     try {
       await dbApi.create({ ...v, server_id: serverId, mode: 'host' })
+      if (!lease.current()) return
       message.success('已添加')
       onClose(true)
     } catch (e) {
-      message.error((e as Error).message)
+      if (lease.current()) message.error((e as Error).message)
     } finally {
-      setBusy(null)
+      if (lease.current()) setBusy(null)
     }
   }
 
@@ -93,9 +125,12 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
           style={{ width: 260 }}
           value={serverId}
           onChange={setServerId}
-          options={servers.map((s) => ({ value: s.id, label: s.name }))}
+          disabled={scopeServerId !== 'all'}
+          options={servers.filter(s => scopeServerId === 'all' ? s.online : s.id === scopeServerId).map((s) => ({ value: s.id, label: `${s.name}${s.online ? '' : ' (离线)'}` }))}
         />
       </Space>
+      {serverError && <IncidentBanner severity="warning" title={serverError} dismissible={false} />}
+      {!serverError && targetServer && !targetOnline && <IncidentBanner severity="warning" title={`${targetServer.name} 已离线，恢复在线后可添加数据库`} dismissible={false} />}
       <Tabs
         items={[
           {
@@ -108,7 +143,7 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
                 <Table
                   rowKey="container"
                   size="small"
-                  loading={cands === null}
+                  loading={targetOnline && cands === null}
                   dataSource={cands ?? []}
                   pagination={false}
                   locale={{ emptyText: '这台服务器上没有发现 MySQL / PostgreSQL / Redis 容器。可以去应用商店部署一个。' }}
@@ -137,7 +172,7 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
                           <Button
                             size="small"
                             type="primary"
-                            disabled={c.state !== 'running'}
+                            disabled={!targetOnline || c.state !== 'running'}
                             loading={busy === c.container}
                             onClick={() => (c.has_password ? adopt(c) : setPwFor(c))}
                           >
@@ -206,7 +241,7 @@ export default function AddInstanceModal({ open, onClose }: { open: boolean; onC
                 <Form.Item name="name" label="显示名称（可选）">
                   <Input style={{ width: 220 }} />
                 </Form.Item>
-                <Button type="primary" loading={busy === 'manual'} onClick={addManual}>
+                <Button type="primary" disabled={!targetOnline} loading={busy === 'manual'} onClick={addManual}>
                   测试连接并添加
                 </Button>
               </Form>

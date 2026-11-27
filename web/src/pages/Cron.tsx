@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRequestScope } from '../hooks/useRequestScope'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
   App,
   Button,
@@ -94,6 +95,9 @@ export default function CronPage() {
   const [editingJob, setEditingJob] = useState<CronJobRecord | null>(null)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm()
+  const watchedServerId: string | undefined = Form.useWatch('server_id', form)
+  const targetServerId = editingJob?.server_id || (scopeServerId !== 'all' ? scopeServerId : watchedServerId)
+  const scopedBackupJobs = backupJobs.filter(job => job.server_id === targetServerId)
   const taskType: CronTaskType = Form.useWatch('task_type', form) ?? 'shell'
   const watchedCronExpr: string = Form.useWatch('cron_expr', form) ?? ''
   const watchedTz: string = Form.useWatch('timezone', form) ?? 'Asia/Shanghai'
@@ -113,9 +117,20 @@ export default function CronPage() {
   // Delete L2
   const [deleteTarget, setDeleteTarget] = useState<CronJobRecord | null>(null)
 
+  const reads = useRequestScope(scopeServerId)
+  const actions = useRequestScope(scopeServerId)
+  const executionReads = useRequestScope(scopeServerId)
+  useLayoutEffect(() => {
+    setJobs([]); setModalOpen(false); setEditingJob(null); setExecJob(null)
+    setSelectedExec(null); setExecutions([]); setDeleteTarget(null); setSaving(false)
+    setBusyId(null); setPreview(null); setPreviewErr(null)
+  }, [scopeServerId])
+
   const serverMap = useMemo(() => new Map(servers.map((s) => [s.id, s])), [servers])
 
   const load = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLoading(true)
     try {
       const [res, bJobs] = await Promise.all([
@@ -125,14 +140,15 @@ export default function CronPage() {
         }),
         backupApi.jobs().catch(() => []),
       ])
+      if (!lease.current()) return
       setJobs(Array.isArray(res.items) ? res.items : [])
       setBackupJobs(Array.isArray(bJobs) ? bJobs : [])
     } catch {
       // handled globally
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [scopeServerId, typeFilter])
+  }, [scopeServerId, typeFilter, reads])
 
   useEffect(() => {
     void load()
@@ -152,6 +168,7 @@ export default function CronPage() {
       void wave2Api
         .previewCron(expr, watchedTz || 'Asia/Shanghai', 5, ctrl.signal)
         .then((res) => {
+          if (ctrl.signal.aborted) return
           setPreview(res)
           setPreviewErr(res.valid ? null : '无效的 5 字段 Cron 表达式')
         })
@@ -218,7 +235,9 @@ export default function CronPage() {
   }
 
   const submitJob = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current() || (scopeServerId !== 'all' && (editingJob?.server_id || v.server_id) !== scopeServerId)) return
     let payload: CronPayload
     if (v.task_type === 'shell') {
       payload = { script: String(v.script ?? ''), work_dir: String(v.work_dir ?? '').trim() || undefined }
@@ -237,6 +256,11 @@ export default function CronPage() {
         truncate: Boolean(v.log_truncate),
       }
     } else {
+      const target = editingJob?.server_id || v.server_id
+      if (!backupJobs.some(job => job.id === Number(v.backup_job_id) && job.server_id === target)) {
+        message.warning('请选择当前主机的备份任务')
+        return
+      }
       payload = { backup_job_id: Number(v.backup_job_id) }
     }
 
@@ -253,6 +277,7 @@ export default function CronPage() {
           enabled: Boolean(v.enabled),
           payload,
         })
+        if (!lease.current()) return
         message.success(`计划任务 ${v.name} 已更新`)
       } else {
         await wave2Api.createCronJob({
@@ -266,6 +291,7 @@ export default function CronPage() {
           enabled: Boolean(v.enabled),
           payload,
         })
+        if (!lease.current()) return
         message.success(`计划任务 ${v.name} 已创建`)
       }
       setModalOpen(false)
@@ -273,43 +299,53 @@ export default function CronPage() {
     } catch {
       // handled globally
     } finally {
-      setSaving(false)
+      if (lease.current()) setSaving(false)
     }
   }
 
   const toggleJob = async (job: CronJobRecord, enabled: boolean) => {
+    const lease = actions.begin()
+    if (!lease.current()) return
     setBusyId(job.id)
     try {
       await wave2Api.toggleCronJob(job.id, enabled)
+      if (!lease.current()) return
       message.success(enabled ? `已启用 ${job.name}` : `已停用 ${job.name}`)
       await load()
     } catch {
       // handled globally
     } finally {
-      setBusyId(null)
+      if (lease.current()) setBusyId(null)
     }
   }
 
   const runNow = async (job: CronJobRecord) => {
+    const lease = actions.begin()
+    if (!lease.current()) return
     setBusyId(job.id)
     try {
       const exec = await wave2Api.runCronJobNow(job.id)
+      if (!lease.current()) return
       message.success(`任务 ${job.name} 执行完成（状态：${exec.status}，退出码 ${exec.exit_code}）`)
       await load()
+      if (!lease.current()) return
       setExecJob(job)
       setSelectedExec(exec)
       void loadExecutions(job, 1)
     } catch {
       // handled globally
     } finally {
-      setBusyId(null)
+      if (lease.current()) setBusyId(null)
     }
   }
 
   const loadExecutions = useCallback(async (job: CronJobRecord, page: number) => {
+    const lease = executionReads.begin()
+    if (!lease.current()) return
     setExecLoading(true)
     try {
       const res = await wave2Api.listCronExecutions(job.id, page, 20)
+      if (!lease.current()) return
       const items = Array.isArray(res.items) ? res.items : []
       setExecutions(items)
       setExecTotal(res.total || items.length)
@@ -318,9 +354,9 @@ export default function CronPage() {
     } catch {
       // handled globally
     } finally {
-      setExecLoading(false)
+      if (lease.current()) setExecLoading(false)
     }
-  }, [])
+  }, [executionReads])
 
   const openExecutions = (job: CronJobRecord) => {
     setExecJob(job)
@@ -559,8 +595,8 @@ export default function CronPage() {
             <Col span={12}>
               <Form.Item name="server_id" label="执行主机" rules={[{ required: true, message: '请选择主机' }]}>
                 <Select
-                  disabled={Boolean(editingJob)}
-                  options={servers.map((s) => ({
+                  disabled={Boolean(editingJob) || scopeServerId !== 'all'}
+                  options={servers.filter(s => scopeServerId === 'all' || s.id === scopeServerId).map((s) => ({
                     value: s.id,
                     label: `${s.name}${s.online ? '' : ' (离线)'}`,
                   }))}
@@ -713,7 +749,7 @@ export default function CronPage() {
               <Select
                 placeholder="选择已有备份策略"
                 notFoundContent="尚未创建备份策略，请先在「数据备份」页面创建"
-                options={backupJobs.map((b) => ({
+                options={scopedBackupJobs.map((b) => ({
                   value: b.id,
                   label: `#${b.id} ${b.name} (${b.server_name} · ${b.kind})`,
                 }))}
@@ -848,7 +884,10 @@ export default function CronPage() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
           if (!deleteTarget) return
+          const lease = actions.begin()
+          if (!lease.current()) return
           await wave2Api.deleteCronJob(deleteTarget.id)
+          if (!lease.current()) return
           message.success(`已删除任务 ${deleteTarget.name}`)
           setDeleteTarget(null)
           await load()

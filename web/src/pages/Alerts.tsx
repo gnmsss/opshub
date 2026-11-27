@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRequestScope } from '../hooks/useRequestScope'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
   App,
@@ -102,7 +103,11 @@ export default function AlertsPage() {
 
   const channelMap = useMemo(() => new Map(channels.map((c) => [c.id, c])), [channels])
 
+  const reads = useRequestScope(scopeServerId)
+  useLayoutEffect(() => { setEvents([]); setSummary({ active_total: 0, critical: 0, warning: 0, info: 0 }) }, [scopeServerId])
   const load = useCallback(async () => {
+    const lease = reads.begin()
+    if (!lease.current()) return
     setLoading(true)
     try {
       const [evRes, ruleRes, chRes] = await Promise.all([
@@ -115,6 +120,7 @@ export default function AlertsPage() {
         wave2Api.listAlertRules(),
         wave2Api.listNotificationChannelSummaries().catch(() => ({ channels: [] })),
       ])
+      if (!lease.current()) return
       setEvents(Array.isArray(evRes.events) ? evRes.events : [])
       setSummary(evRes.summary ?? { active_total: 0, critical: 0, warning: 0, info: 0 })
       setRules(Array.isArray(ruleRes.rules) ? ruleRes.rules : [])
@@ -122,9 +128,9 @@ export default function AlertsPage() {
     } catch {
       // handled globally
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [stateFilter, severityFilter, scopeServerId])
+  }, [stateFilter, severityFilter, scopeServerId, reads])
 
   useEffect(() => {
     void load()

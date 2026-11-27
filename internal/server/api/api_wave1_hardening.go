@@ -3,13 +3,12 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net"
 	"net/http"
 	"net/netip"
 	"strings"
 	"time"
 
+	"opshub/internal/platform/clientip"
 	"opshub/internal/platform/httpkit"
 	"opshub/internal/server/store"
 	"opshub/internal/server/web"
@@ -25,109 +24,22 @@ func (a *API) maxUploadBytes() int64 {
 	return defaultMaxUploadBytes
 }
 
-// ParseTrustedProxies parses a comma-separated list of CIDR prefixes or single
-// IP addresses into canonical netip.Prefix entries. An empty string returns nil
-// (trust RemoteAddr only).
+// ParseTrustedProxies is kept for callers configuring the HTTP and Agent services.
 func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return nil, nil
-	}
-	parts := strings.Split(trimmed, ",")
-	out := make([]netip.Prefix, 0, len(parts))
-	for _, part := range parts {
-		token := strings.TrimSpace(part)
-		if token == "" {
-			return nil, fmt.Errorf("invalid trusted proxy entry: empty value in %q", raw)
-		}
-		if strings.Contains(token, "/") {
-			p, err := netip.ParsePrefix(token)
-			if err != nil {
-				return nil, fmt.Errorf("invalid trusted proxy CIDR %q: %w", token, err)
-			}
-			addr := p.Addr().Unmap()
-			bits := p.Bits()
-			if p.Addr().Is4In6() && bits >= 96 {
-				bits -= 96
-			}
-			out = append(out, netip.PrefixFrom(addr, bits).Masked())
-			continue
-		}
-		addr, err := netip.ParseAddr(token)
-		if err != nil {
-			return nil, fmt.Errorf("invalid trusted proxy IP %q: %w", token, err)
-		}
-		addr = addr.Unmap()
-		out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
-	}
-	return out, nil
+	return clientip.ParseTrustedProxies(raw)
 }
 
-func isTrustedProxyAddr(addr netip.Addr, trusted []netip.Prefix) bool {
-	addr = addr.Unmap()
-	for _, p := range trusted {
-		if p.Contains(addr) {
-			return true
-		}
-	}
-	return false
-}
-
-// ClientIP determines the client IP address for rate limiting and logging.
-// When trustedProxies is empty or r.RemoteAddr is not inside trustedProxies,
-// X-Forwarded-For is ignored and r.RemoteAddr is returned directly.
-// When r.RemoteAddr is inside trustedProxies, X-Forwarded-For is walked
-// right-to-left and the first untrusted IP is returned.
 func ClientIP(r *http.Request, trustedProxies []netip.Prefix) string {
-	remoteHost, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		remoteHost = strings.TrimSpace(r.RemoteAddr)
+	// End-to-end TLS headers originate at the client, even if
+	// the TCP peer is a trusted local TLS-passthrough relay.
+	if r.TLS != nil {
+		trustedProxies = nil
 	}
-	remoteAddr, parseErr := netip.ParseAddr(remoteHost)
-	if parseErr != nil {
-		return remoteHost
+	realIP := ""
+	if values := r.Header.Values("X-Real-IP"); len(values) == 1 {
+		realIP = values[0]
 	}
-	remoteAddr = remoteAddr.Unmap()
-	if len(trustedProxies) == 0 || !isTrustedProxyAddr(remoteAddr, trustedProxies) {
-		return remoteAddr.String()
-	}
-
-	xffValues := r.Header.Values("X-Forwarded-For")
-	if len(xffValues) == 0 {
-		return remoteAddr.String()
-	}
-	var hops []string
-	for _, hdr := range xffValues {
-		for _, part := range strings.Split(hdr, ",") {
-			if tok := strings.TrimSpace(part); tok != "" {
-				hops = append(hops, tok)
-			}
-		}
-	}
-	if len(hops) == 0 {
-		return remoteAddr.String()
-	}
-
-	var leftmostTrusted netip.Addr
-	for i := len(hops) - 1; i >= 0; i-- {
-		hopAddr, err := netip.ParseAddr(hops[i])
-		if err != nil {
-			// Malformed XFF token: fail safe to last trusted boundary or RemoteAddr.
-			if leftmostTrusted.IsValid() {
-				return leftmostTrusted.String()
-			}
-			return remoteAddr.String()
-		}
-		hopAddr = hopAddr.Unmap()
-		if !isTrustedProxyAddr(hopAddr, trustedProxies) {
-			return hopAddr.String()
-		}
-		leftmostTrusted = hopAddr
-	}
-	if leftmostTrusted.IsValid() {
-		return leftmostTrusted.String()
-	}
-	return remoteAddr.String()
+	return clientip.Resolve(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), realIP, trustedProxies)
 }
 
 func (a *API) requestClientIP(r *http.Request) string {

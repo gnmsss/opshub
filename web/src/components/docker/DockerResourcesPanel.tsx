@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useRequestScope } from '../../hooks/useRequestScope'
+import { effectiveServerId } from '../../hostScope.mjs'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import {
   App,
   Button,
@@ -77,13 +79,16 @@ export function ContainerCreateRecreateModal({
 }) {
   const { message } = App.useApp()
   const [form] = Form.useForm()
+  const actions = useRequestScope(`${open}:${defaultServerId}:${recreateTarget?.id}`)
   const [servers, setServers] = useState<Server[]>([])
   const [registries, setRegistries] = useState<DockerRegistry[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    let current = true
     api.listServers().then((list) => {
+      if (!current) return
       const online = list.filter((s) => s.online)
       setServers(online)
       form.setFieldsValue({
@@ -96,10 +101,13 @@ export function ContainerCreateRecreateModal({
       })
     })
     wave5Api.listRegistries().then(setRegistries).catch(() => setRegistries([]))
+    return () => { current = false }
   }, [open, defaultServerId, recreateTarget, form])
 
   const submit = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current() || (defaultServerId && (recreateTarget?.server_id || v.server_id) !== defaultServerId)) return
     setSaving(true)
     try {
       const ports = parsePorts(v.ports_text ?? '')
@@ -158,7 +166,8 @@ export function ContainerCreateRecreateModal({
       <Form form={form} layout="vertical">
         {!recreateTarget && (
           <Form.Item name="server_id" label="目标主机" rules={[{ required: true, message: '请选择目标主机' }]}>
-            <Select options={servers.map((s) => ({ value: s.id, label: s.name }))} />
+            <Select disabled={!!defaultServerId}
+              options={servers.filter(s => !defaultServerId || s.id === defaultServerId).map((s) => ({ value: s.id, label: s.name }))} />
           </Form.Item>
         )}
         <Flex gap={12}>
@@ -228,15 +237,18 @@ export function ContainerCreateRecreateModal({
 export function NetworksView({ serverId: fixedServer }: { serverId?: string }) {
   const { message } = App.useApp()
   const [servers, setServers] = useState<Server[]>([])
-  const [serverId, setServerId] = useState<string | undefined>(fixedServer)
+  const [localServerId, setServerId] = useState<string>()
+  const serverId = effectiveServerId(fixedServer, localServerId)
+  const reads = useRequestScope(serverId)
+  const actions = useRequestScope(serverId)
   const [list, setList] = useState<DockerNetwork[]>([])
   const [loading, setLoading] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form] = Form.useForm()
 
-  useEffect(() => {
-    setServerId(fixedServer)
-  }, [fixedServer])
+  useLayoutEffect(() => {
+    setList([]); setCreateOpen(false); form.resetFields()
+  }, [serverId, form])
 
   useEffect(() => {
     api.listServers().then((all) => {
@@ -249,14 +261,18 @@ export function NetworksView({ serverId: fixedServer }: { serverId?: string }) {
   const load = useCallback(async () => {
     if (!serverId) return
     setLoading(true)
+    const lease = reads.begin()
+    if (!lease.current()) return
     try {
-      setList(await wave5Api.listNetworks(serverId))
+      const list = await wave5Api.listNetworks(serverId)
+      if (!lease.current()) return
+      setList(list)
     } catch (e) {
-      message.error((e as Error).message)
+      if (lease.current()) message.error((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [serverId, message])
+  }, [serverId, message, reads])
 
   useEffect(() => {
     void load()
@@ -264,7 +280,9 @@ export function NetworksView({ serverId: fixedServer }: { serverId?: string }) {
 
   const create = async () => {
     if (!serverId) return
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current()) return
     try {
       await wave5Api.createNetwork(serverId, v)
       message.success(`已创建网络 ${v.name}`)
@@ -277,7 +295,7 @@ export function NetworksView({ serverId: fixedServer }: { serverId?: string }) {
   }
 
   return (
-    <Flex vertical gap={12}>
+    <Flex key={serverId} vertical gap={12}>
       <Flex gap={8} wrap align="center">
         {!fixedServer && (
           <Select
@@ -374,15 +392,18 @@ export function NetworksView({ serverId: fixedServer }: { serverId?: string }) {
 export function VolumesView({ serverId: fixedServer }: { serverId?: string }) {
   const { message } = App.useApp()
   const [servers, setServers] = useState<Server[]>([])
-  const [serverId, setServerId] = useState<string | undefined>(fixedServer)
+  const [localServerId, setServerId] = useState<string>()
+  const serverId = effectiveServerId(fixedServer, localServerId)
+  const reads = useRequestScope(serverId)
+  const actions = useRequestScope(serverId)
   const [list, setList] = useState<DockerVolume[]>([])
   const [loading, setLoading] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form] = Form.useForm()
 
-  useEffect(() => {
-    setServerId(fixedServer)
-  }, [fixedServer])
+  useLayoutEffect(() => {
+    setList([]); setCreateOpen(false); form.resetFields()
+  }, [serverId, form])
 
   useEffect(() => {
     api.listServers().then((all) => {
@@ -395,14 +416,18 @@ export function VolumesView({ serverId: fixedServer }: { serverId?: string }) {
   const load = useCallback(async () => {
     if (!serverId) return
     setLoading(true)
+    const lease = reads.begin()
+    if (!lease.current()) return
     try {
-      setList(await wave5Api.listVolumes(serverId))
+      const list = await wave5Api.listVolumes(serverId)
+      if (!lease.current()) return
+      setList(list)
     } catch (e) {
-      message.error((e as Error).message)
+      if (lease.current()) message.error((e as Error).message)
     } finally {
-      setLoading(false)
+      if (lease.current()) setLoading(false)
     }
-  }, [serverId, message])
+  }, [serverId, message, reads])
 
   useEffect(() => {
     void load()
@@ -410,7 +435,9 @@ export function VolumesView({ serverId: fixedServer }: { serverId?: string }) {
 
   const create = async () => {
     if (!serverId) return
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current()) return
     try {
       await wave5Api.createVolume(serverId, v)
       message.success(`已创建数据卷 ${v.name}`)
@@ -423,7 +450,7 @@ export function VolumesView({ serverId: fixedServer }: { serverId?: string }) {
   }
 
   return (
-    <Flex vertical gap={12}>
+    <Flex key={serverId} vertical gap={12}>
       <Flex gap={8} wrap align="center">
         {!fixedServer && (
           <Select

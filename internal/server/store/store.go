@@ -319,6 +319,7 @@ var migrations = []string{
 	wave4aHATablesMigration,
 	wave5aCEWorkloadsMigration,
 	wave5bHostOpsMigration,
+	nginxPathsMigration,
 }
 
 // pgMigrationOverrides provides clean ALTER TABLE PostgreSQL equivalents for
@@ -437,6 +438,13 @@ func (s *Store) migrate() error {
 			return err
 		}
 		stmt := migrations[i]
+		if stmt == nginxPathsMigration {
+			if err := migrateNginxPaths(ctx, tx, s.db.Dialect()); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("native nginx paths migration: %w", err)
+			}
+			stmt = "SELECT 1;"
+		}
 		if s.db.Dialect() == platformdb.DialectPostgres {
 			if override, ok := pgMigrationOverrides[i]; ok {
 				stmt = override

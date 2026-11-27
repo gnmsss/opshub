@@ -16,6 +16,24 @@ type memRepo struct {
 	token string
 }
 
+func TestInjectedBuildEditionNeverGrantsEntitlement(t *testing.T) {
+	for _, build := range []string{"", "ce", "ee", "unknown"} {
+		svc := NewService(Config{BuildEdition: build}, nil, &memUsage{}, &memRepo{})
+		snap, err := svc.Capabilities(t.Context(), domain.ActorSnapshot{})
+		want := "ce"
+		if build == "ee" {
+			want = "ee"
+		}
+		if err != nil || string(snap.BuildEdition) != want || snap.Edition != domain.EditionCE || snap.Features.SSO || snap.License.Status != domain.LicenseCommunity || snap.Quotas.ManagedHosts.Limit != 3 {
+			t.Fatal(build, snap, err)
+		}
+		boot, err := svc.Bootstrap(t.Context())
+		if err != nil || string(boot.BuildEdition) != want || boot.Edition != domain.EditionCE {
+			t.Fatal(boot, err)
+		}
+	}
+}
+
 func (m *memRepo) LoadLicenseToken(context.Context) (string, error)   { return m.token, nil }
 func (m *memRepo) SaveLicenseToken(_ context.Context, t string) error { m.token = t; return nil }
 func (m *memRepo) DeleteLicenseToken(context.Context) error           { m.token = ""; return nil }
@@ -60,7 +78,7 @@ func TestServiceCommunityActiveGraceExpiredAndInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Capabilities community: %v", err)
 	}
-	if snap.Edition != domain.EditionCE || snap.License.Status != domain.LicenseCommunity {
+	if string(snap.BuildEdition) != "ce" || snap.Edition != domain.EditionCE || snap.License.Status != domain.LicenseCommunity {
 		t.Fatalf("expected CE community, got %+v", snap)
 	}
 	if snap.Quotas.ManagedHosts.Used != 2 || snap.Quotas.ManagedHosts.Limit != 3 || !snap.Quotas.ManagedHosts.CanAdd || snap.Quotas.ManagedHosts.Exceeded {
@@ -74,6 +92,10 @@ func TestServiceCommunityActiveGraceExpiredAndInvalid(t *testing.T) {
 	}
 
 	// 2. Active EE license
+	communityBoot, err := svc.Bootstrap(context.Background())
+	if err != nil || communityBoot.Edition != domain.EditionCE || string(communityBoot.BuildEdition) != "ce" {
+		t.Fatalf("community bootstrap: %+v %v", communityBoot, err)
+	}
 	eeToken, err := domain.SignLicense(domain.LicensePayload{
 		Version:    1,
 		LicensedTo: "OpsHub Enterprise",
@@ -92,14 +114,14 @@ func TestServiceCommunityActiveGraceExpiredAndInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InstallLicense: %v", err)
 	}
-	if snap.Edition != domain.EditionEE || snap.License.Status != domain.LicenseActive || !snap.Features.SSO || !snap.Features.ApprovalGate {
+	if string(snap.BuildEdition) != "ce" || snap.Edition != domain.EditionEE || snap.License.Status != domain.LicenseActive || !snap.Features.SSO || !snap.Features.ApprovalGate {
 		t.Fatalf("expected active EE, got %+v", snap)
 	}
 	if snap.Quotas.ManagedHosts.Limit != -1 || snap.Quotas.ManagedHosts.SoftLimited || !snap.Quotas.ManagedHosts.CanAdd {
 		t.Fatalf("expected unlimited EE host quota, got %+v", snap.Quotas.ManagedHosts)
 	}
 	boot, err := svc.Bootstrap(context.Background())
-	if err != nil || boot.Edition != domain.EditionEE || len(boot.AuthProviders) != 2 {
+	if err != nil || string(boot.BuildEdition) != "ce" || boot.Edition != domain.EditionEE || len(boot.AuthProviders) != 2 {
 		t.Fatalf("unexpected EE bootstrap: %+v err=%v", boot, err)
 	}
 

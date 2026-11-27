@@ -1,3 +1,4 @@
+import { useRequestScope } from '../hooks/useRequestScope'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App,
@@ -49,6 +50,7 @@ type PendingFirewallAction =
 
 export default function HostFirewallPanel({ serverId, online = true }: Props) {
   const { message } = App.useApp()
+  const actions = useRequestScope(serverId)
   const [status, setStatus] = useState<FirewallStatusResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -131,7 +133,9 @@ export default function HostFirewallPanel({ serverId, online = true }: Props) {
   }
 
   const handleAdd = async () => {
+    const lease = actions.begin()
     const v = await form.validateFields()
+    if (!lease.current()) return
     await executeAction({
       kind: 'add',
       payload: {

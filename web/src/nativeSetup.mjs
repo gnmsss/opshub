@@ -1,10 +1,15 @@
 import { validateNativeAttempt } from './nativeSetupReservation.mjs'
 const stages = ['control', 'preflight', 'mkdir', 'common_config', 'version', 'validation', 'save_environment']
 const laterStages = ['list_sites', 'reapply_site', 'reapply_interrupted', 'final_reload']
+const preflightReasons = { binary_missing: '指定的 Nginx 可执行文件不存在', binary_permission_denied: 'Agent 用户没有执行指定 Nginx 文件的权限', config_permission_denied: 'Agent 用户没有读取主配置文件的权限', invalid_path: 'Nginx 路径格式不合法', binary_unavailable: 'Nginx 可执行文件无法运行，请核对路径和 Agent 用户的执行权限', config_missing: '该 Nginx 的主配置不存在', config_unreadable: '主配置不可读，请核对 Agent 用户的权限', include_missing: '主配置未 include 指定的站点配置目录' }
 export function validateSetupDiagnostic(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null
   const later = laterStages.includes(d.stage)
   const keys = ['schema_version', 'stage', 'outcome', 'directories', 'common_config', 'validation', 'environment_save', ...(later ? ['reapplication'] : [])]
+  if (d.preflight_reason !== undefined) {
+    if (d.stage !== 'preflight' || !Object.hasOwn(preflightReasons, d.preflight_reason)) return null
+    keys.push('preflight_reason')
+  }
   if (Object.keys(d).sort().join() !== keys.sort().join() || d.schema_version !== 1 || (!later && !stages.includes(d.stage))) return null
   if (later) {
     if (d.outcome !== 'needs_review' || d.directories !== 'acknowledged' || d.common_config !== 'acknowledged' || d.validation !== 'passed' || d.environment_save !== 'acknowledged') return null
@@ -45,7 +50,7 @@ export function setupDiagnosticText(d) {
     return `${detail}环境记录已返回保存成功，但不是当前状态证明。${effects}需人工核查，不保证已恢复，不是整体原子回滚。不要自动重试。`
   }
   const labels = { control: '控制通道', preflight: '前置检查', mkdir: '创建目录', common_config: '写入公共配置', version: '版本检查', validation: '配置验证', save_environment: '保存环境记录' }
-  return `${labels[v.stage]}阶段未完成。${v.outcome === 'not_started' ? '此回执确认本次尚未尝试目录或公共配置写入。' : '可能已创建目录或写入公共配置，需人工核查。'}未执行自动恢复或回滚；不要自动重试。`
+  return `${labels[v.stage]}阶段未完成。${v.preflight_reason ? preflightReasons[v.preflight_reason] + '。' : ''}${v.outcome === 'not_started' ? '此回执确认本次尚未尝试目录或公共配置写入。' : '可能已创建目录或写入公共配置，需人工核查。'}未执行自动恢复或回滚；不要自动重试。`
 }
 
 // A native-only, one-shot request. Repeated subscriptions replay evidence, never POST again.

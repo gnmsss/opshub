@@ -1,3 +1,4 @@
+import { validNativePath } from './nativeSetupPaths.mjs'
 import { validateSetupDiagnostic } from './nativeSetup.mjs'
 const hex = (s, n) => typeof s === 'string' && new RegExp(`^[a-f0-9]{${n}}$`).test(s)
 const int = (n) => Number.isSafeInteger(n) && n >= 0
@@ -28,7 +29,8 @@ export function validateNativeStatus(raw, id) {
 }
 export function validateNativePrepared(raw, id, config, now = Date.now()) {
   if (!exact(raw,['server_id','attempt_id','token','expires_at','config_sha256','previous_id','previous_status','config']) || raw.server_id !== id || !hex(id,16) || !hex(raw.attempt_id,32) || !hex(raw.token,64) || !hex(raw.config_sha256,64) || !Number.isSafeInteger(raw.expires_at) || raw.expires_at * 1000 <= now || raw.expires_at * 1000 > now + 310000 || !(raw.previous_id === '' || hex(raw.previous_id,32)) || raw.previous_id === raw.attempt_id || !(raw.previous_id === '' ? raw.previous_status === '' : ['not_started','completed'].includes(raw.previous_status))) fail()
-  if (!exact(raw.config,['mode','base_dir','http_port','https_port']) || raw.config.mode !== 'native' || Object.keys(raw.config).some((k) => raw.config[k] !== config[k])) fail()
+  const paths = ['nginx_bin','nginx_conf_dir']
+  if (!exact(raw.config,['mode','base_dir','http_port','https_port', ...paths.filter((k) => Object.hasOwn(raw.config ?? {},k))]) || raw.config.mode !== 'native' || ['mode','base_dir','http_port','https_port'].some((k) => raw.config[k] !== config[k]) || paths.some((k) => (raw.config[k] ?? '') !== (config[k] ?? '') || raw.config[k] !== undefined && !validNativePath(raw.config[k]))) fail()
   return structuredClone(raw)
 }
 async function request(path, method, body, signal, fetcher, timeoutMs) {

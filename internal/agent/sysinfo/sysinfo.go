@@ -5,7 +5,10 @@ import (
 	"context"
 	"math"
 	"net"
+	"net/netip"
 	"runtime"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
@@ -41,24 +44,66 @@ func Host(ctx context.Context) *agentv1.HostInfo {
 	return h
 }
 
+// hostInterface excludes known container bridges and overlay/tunnel interfaces.
+// Private address ranges are deliberately NOT excluded: cloud VPC NICs use them.
+func hostInterface(iface net.Interface) bool {
+	if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+		return false
+	}
+	name := strings.ToLower(iface.Name)
+	if name == "lo" {
+		return false
+	}
+	for _, prefix := range []string{"docker", "cilium", "weave", "lxcbr", "lxdbr", "incusbr", "kube-bridge", "nodelocaldns", "dummy", "utun", "br-", "veth", "cni", "flannel", "cali", "kube-ipvs", "virbr", "tun", "tap", "wg", "tailscale", "podman"} {
+		if strings.HasPrefix(name, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
 func ipAddrs() []string {
-	var out []string
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil
 	}
+	return collectIPAddrs(ifaces, func(iface net.Interface) ([]net.Addr, error) { return iface.Addrs() })
+}
+
+func collectIPAddrs(ifaces []net.Interface, addresses func(net.Interface) ([]net.Addr, error)) []string {
+	unique := make(map[netip.Addr]struct{})
 	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+		if !hostInterface(iface) {
 			continue
 		}
-		addrs, _ := iface.Addrs()
+		addrs, err := addresses(iface)
+		if err != nil {
+			continue
+		}
 		for _, a := range addrs {
 			ipnet, ok := a.(*net.IPNet)
-			if !ok || ipnet.IP.IsLinkLocalUnicast() {
+			if !ok {
 				continue
 			}
-			out = append(out, ipnet.IP.String())
+			ip, ok := netip.AddrFromSlice(ipnet.IP)
+			if !ok {
+				continue
+			}
+			ip = ip.Unmap()
+			if ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+				continue
+			}
+			unique[ip] = struct{}{}
 		}
+	}
+	ips := make([]netip.Addr, 0, len(unique))
+	for ip := range unique {
+		ips = append(ips, ip)
+	}
+	sort.Slice(ips, func(i, j int) bool { return ips[i].Compare(ips[j]) < 0 })
+	out := make([]string, 0, len(ips))
+	for _, ip := range ips {
+		out = append(out, ip.String())
 	}
 	return out
 }
@@ -90,10 +135,12 @@ func NewCollector(ctx context.Context) *Collector {
 		memory:     mem.VirtualMemoryWithContext,
 		disk:       disk.UsageWithContext,
 		partitions: disk.PartitionsWithContext,
-		diskIO:     func(ctx context.Context) (map[string]disk.IOCountersStat, error) { return disk.IOCountersWithContext(ctx) },
-		extras:     collectExtras,
-		network:    func(ctx context.Context) ([]gnet.IOCountersStat, error) { return gnet.IOCountersWithContext(ctx, true) },
-		now:        time.Now,
+		diskIO: func(ctx context.Context) (map[string]disk.IOCountersStat, error) {
+			return disk.IOCountersWithContext(ctx)
+		},
+		extras:  collectExtras,
+		network: func(ctx context.Context) ([]gnet.IOCountersStat, error) { return gnet.IOCountersWithContext(ctx, true) },
+		now:     time.Now,
 	})
 }
 func cpuUsable(p []float64, err error) bool {

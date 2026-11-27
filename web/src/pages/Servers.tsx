@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRequestScope } from '../hooks/useRequestScope'
+import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { App, Button, Card, Drawer, Flex, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Table, Tag, Tooltip, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
@@ -85,7 +87,7 @@ export default function ServersPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { capabilities, hostsAtLimit, openQuotaModal, refresh: refreshCapabilities } = useCapabilities()
-  const { refreshServers } = useHostScope()
+  const { refreshServers, scopeServerId } = useHostScope()
 
   const [servers, setServers] = useState<Server[]>([])
   const [groups, setGroups] = useState<ServerGroup[]>([])
@@ -100,6 +102,7 @@ export default function ServersPage() {
   const [groupSaving, setGroupSaving] = useState(false)
   const [groupForm] = Form.useForm()
   const [editingMeta, setEditingMeta] = useState<Server | null>(null)
+  const metaActions = useRequestScope(`${scopeServerId}:${editingMeta?.id}`)
   const [metaSaving, setMetaSaving] = useState(false)
   const [metaForm] = Form.useForm()
   const [deleting, setDeleting] = useState<Server | null>(null)
@@ -113,6 +116,8 @@ export default function ServersPage() {
   const [controlNow, setControlNow] = useState(() => performance.now())
   const requestId = useRef(0)
   const controller = useRef<AbortController | null>(null)
+
+  useLayoutEffect(() => { setEditingMeta(null); setDeleting(null); setMetaSaving(false) }, [scopeServerId])
 
   const loadGroups = useCallback(async () => {
     try {
@@ -245,7 +250,9 @@ export default function ServersPage() {
 
   const saveMeta = async () => {
     if (!editingMeta) return
+    const lease = metaActions.begin()
     const v = await metaForm.validateFields()
+    if (!lease.current() || (scopeServerId !== 'all' && editingMeta.id !== scopeServerId)) return
     setMetaSaving(true)
     try {
       await wave1Api.updateServerMetadata(editingMeta.id, {
@@ -254,14 +261,16 @@ export default function ServersPage() {
         tags: Array.isArray(v.tags) ? v.tags.map((t: string) => String(t).trim()).filter(Boolean) : [],
         note: String(v.note ?? ''),
       })
+      if (!lease.current()) return
       message.success('主机分组与标签已更新')
-      setEditingMeta(null)
       await Promise.all([load(), loadGroups()])
+      if (!lease.current()) return
       void refreshServers()
+      setEditingMeta(null)
     } catch (e) {
-      message.error((e as Error).message)
+      if (lease.current()) message.error((e as Error).message)
     } finally {
-      setMetaSaving(false)
+      if (lease.current()) setMetaSaving(false)
     }
   }
 
@@ -309,12 +318,14 @@ export default function ServersPage() {
     }
   }
 
-  const online = servers.filter((s) => s.online).length
-  const offline = servers.length - online
+  const scopedServers = useMemo(() => servers.filter(s => scopeServerId === 'all' || s.id === scopeServerId), [servers, scopeServerId])
+  const online = scopedServers.filter((s) => s.online).length
+  const offline = scopedServers.length - online
 
   const filteredServers = useMemo(() => {
     const q = search.trim().toLowerCase()
     return servers.filter((s) => {
+      if (scopeServerId !== 'all' && s.id !== scopeServerId) return false
       if (statusFilter === 'online' && !s.online) return false
       if (statusFilter === 'offline' && s.online) return false
       if (groupFilter && s.group_id !== groupFilter) return false
@@ -331,7 +342,7 @@ export default function ServersPage() {
         (s.note ?? '').toLowerCase().includes(q)
       )
     })
-  }, [servers, search, statusFilter, groupFilter, tagFilter])
+  }, [servers, search, statusFilter, groupFilter, tagFilter, scopeServerId])
 
   const columns: TableColumnsType<Server> = [
     {
@@ -371,25 +382,25 @@ export default function ServersPage() {
       key: 'ip',
       width: 145,
       ellipsis: true,
-      render: (_, s) => (
-        <Flex vertical gap={2}>
-          {s.remote_addr && (
-            <Tooltip title="连接来源地址">
-              <Typography.Text copyable className="oh-mono" style={{ fontSize: 12 }}>
-                {s.remote_addr}
-              </Typography.Text>
-            </Tooltip>
-          )}
-          {(s.host.ip_addrs ?? [])
-            .filter((ip) => ip !== s.remote_addr && !ip.includes(':'))
-            .slice(0, 2)
-            .map((ip) => (
+      render: (_, s) => {
+        const ips = resolveServerDisplayIPs(s)
+        return (
+          <Flex vertical gap={2}>
+            {ips.primary && (
+              <Tooltip title={ips.primaryKind === 'public' ? '公网地址（网卡或观察到的连接来源）' : '内网地址'}>
+                <Typography.Text copyable className="oh-mono" style={{ fontSize: 12 }}>
+                  {ips.primary}
+                </Typography.Text>
+              </Tooltip>
+            )}
+            {ips.secondary.slice(0, 2).map((ip) => (
               <Typography.Text key={ip} className="oh-mono" style={{ fontSize: 11.5, color: 'var(--oh-text-muted)' }}>
-                {ip}
+                {ips.privateIPs.includes(ip) ? '内网 ' : '公网 '}{ip}
               </Typography.Text>
             ))}
-        </Flex>
-      ),
+          </Flex>
+        )
+      },
     },
     {
       title: '系统与规格',
@@ -570,7 +581,7 @@ export default function ServersPage() {
               value={statusFilter}
               onChange={(v) => setStatusFilter(v as typeof statusFilter)}
               options={[
-                { value: 'all', label: `全部 (${servers.length})` },
+                { value: 'all', label: `全部 (${scopedServers.length})` },
                 { value: 'online', label: `在线 (${online})` },
                 { value: 'offline', label: `离线 (${offline})` },
               ]}

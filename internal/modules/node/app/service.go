@@ -219,6 +219,7 @@ func matchesServerQuery(v domain.ServerView, q string) bool {
 	if strings.Contains(strings.ToLower(v.Name), q) ||
 		strings.Contains(strings.ToLower(v.ID), q) ||
 		strings.Contains(strings.ToLower(v.Host.Hostname), q) ||
+		strings.Contains(strings.ToLower(v.Status.RemoteAddr), q) ||
 		strings.Contains(strings.ToLower(v.Note), q) ||
 		strings.Contains(strings.ToLower(v.GroupName), q) {
 		return true

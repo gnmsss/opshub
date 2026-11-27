@@ -287,6 +287,7 @@ export interface Server {
   agent_control_tunnel_attached?: boolean
   connected_at?: number
   remote_addr?: string
+  transport_peer?: string
   metrics?: Metrics
 }
 
@@ -601,6 +602,8 @@ export const streams = {
 // ---- Websites ----
 
 export interface WebEnv {
+  nginx_bin?: string
+  nginx_conf_dir?: string
   server_id: string
   mode: 'docker' | 'native'
   base_dir: string
@@ -611,6 +614,13 @@ export interface WebEnv {
 }
 
 export interface WebDetection {
+  native_nginx_bin?: string
+  native_nginx_conf?: string
+  native_conf_dir?: string
+  native_candidates?: {path: string; status: string}[]
+  config_candidates?: {path: string; status: string}[]
+  external_containers_status?: string
+  external_web_containers?: {name:string; image:string; ports:{ip?:string; private_port:number; public_port?:number; type:string}[]; network_mode?:string; uses_web_ports:boolean}[]
   docker_status?: 'verified' | 'unknown' | 'not_checked'
   native_status?: 'verified' | 'path_missing' | 'unknown' | 'not_checked'
   config_status?: 'include_verified' | 'include_missing' | 'file_missing' | 'unknown' | 'not_checked'

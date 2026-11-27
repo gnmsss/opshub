@@ -234,13 +234,31 @@ func (f *wave5aFakeAgentControl) Exec(ctx context.Context, req *agentv1.ExecRequ
 	argv := req.GetArgv()
 	f.mu.Lock()
 	f.execCalls = append(f.execCalls, append([]string(nil), argv...))
+	failNginxTest := f.failNginxTest
 	f.mu.Unlock()
 
 	joined := strings.Join(argv, " ")
+	nginxArgv := argv
+	if len(argv) >= 4 && argv[0] == "docker" && argv[1] == "exec" && argv[2] == web.ContainerName {
+		nginxArgv = argv[3:]
+	}
 	var stdout, stderr string
 	var exitCode int32
 
 	switch {
+	case len(nginxArgv) == 2 && filepath.Base(nginxArgv[0]) == "nginx" && nginxArgv[1] == "-t":
+		if failNginxTest {
+			exitCode, stderr = 1, "nginx: fixture configuration rejected"
+		}
+	case len(argv) == 3 && argv[0] == "test" && argv[1] == "-f":
+		info, err := os.Stat(f.mapPath(argv[2]))
+		if os.IsNotExist(err) {
+			exitCode = 1
+		} else if err != nil {
+			return nil, err
+		} else if !info.Mode().IsRegular() {
+			exitCode = 1
+		}
 	case len(argv) >= 2 && argv[0] == "mkdir":
 		for _, p := range argv[2:] {
 			_ = os.MkdirAll(f.mapPath(p), 0o755)
@@ -303,15 +321,9 @@ func (f *wave5aFakeAgentControl) Exec(ctx context.Context, req *agentv1.ExecRequ
 			}
 			remappedEnv = append(remappedEnv, k+"="+v)
 		}
-		// Replace Linux-only `ln -T --` (GNU coreutils) for macOS test host compatibility
-		// and stub nginx commands in the local test sandbox.
+		// Replace Linux-only `ln -T --` (GNU coreutils) for macOS test host compatibility.
+		// Nginx validation is handled as independent argv above, never shell text.
 		script = strings.ReplaceAll(script, "ln -T --", "ln --")
-		if f.failNginxTest {
-			script = strings.ReplaceAll(script, "nginx -t", "false")
-		} else {
-			script = strings.ReplaceAll(script, "nginx -t", "true")
-		}
-		script = strings.ReplaceAll(script, "nginx -s reload", "true")
 		cmd := exec.CommandContext(ctx, "sh", "-c", script)
 		cmd.Env = remappedEnv
 		var outBuf, errBuf bytes.Buffer
@@ -846,10 +858,31 @@ func TestWave5ASiteLiveLogsAndFullSiteBackupTamperAbortAndRestore(t *testing.T) 
 	if string(restoredHTML) != "<h1>Original Shop</h1>" || !strings.Contains(string(restoredConf), "shop.example.com") {
 		t.Fatalf("site restore mismatch: html=%q conf=%q", string(restoredHTML), string(restoredConf))
 	}
+	assertNginxCommands := func(want string) {
+		t.Helper()
+		fakeCtrl.mu.Lock()
+		calls := append([][]string(nil), fakeCtrl.execCalls...)
+		fakeCtrl.mu.Unlock()
+		var commands []string
+		for _, argv := range calls {
+			if len(argv) > 0 && argv[0] == "nginx" {
+				commands = append(commands, strings.Join(argv, " "))
+			}
+			if len(argv) == 3 && argv[0] == "sh" && (strings.Contains(argv[2], "nginx -t") || strings.Contains(argv[2], "nginx -s reload")) {
+				t.Fatal("restore placed Nginx commands in shell text")
+			}
+		}
+		if got := strings.Join(commands, ";"); got != want {
+			t.Fatalf("restore Nginx argv: got %q, want %q", got, want)
+		}
+	}
+	assertNginxCommands("nginx -t;nginx -s reload")
 
 	// 7. When nginx -t pre-check fails during restore, previous nginx config MUST be rolled back!
 	_ = os.WriteFile(confFile, []byte("# known-good-prior-config\n"), 0o644)
+	fakeCtrl.mu.Lock()
 	fakeCtrl.failNginxTest = true
+	fakeCtrl.mu.Unlock()
 	failNginxRes := doAuthedJSON(t, handler, ownerCookie, http.MethodPost, "/api/sites/"+sid+"/restore",
 		`{"record_id":`+strconv.FormatInt(bkResp.Record.ID, 10)+`,"confirm_target":"shop.example.com"}`)
 	if failNginxRes.Code != http.StatusBadRequest {
@@ -859,4 +892,5 @@ func TestWave5ASiteLiveLogsAndFullSiteBackupTamperAbortAndRestore(t *testing.T) 
 	if string(rolledBackConf) != "# known-good-prior-config\n" {
 		t.Fatalf("expected nginx config rollback on nginx -t failure, got %q", string(rolledBackConf))
 	}
+	assertNginxCommands("nginx -t;nginx -s reload;nginx -t")
 }

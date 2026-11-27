@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRequestScope } from '../../hooks/useRequestScope'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { Button, Flex, Input, Modal, Typography } from 'antd'
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 
@@ -32,26 +33,27 @@ export default function DangerConfirmModal({
   onConfirm,
   onCancel,
 }: Props) {
+  const requests = useRequestScope(JSON.stringify([open, title, confirmTarget]))
   const [typed, setTyped] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (!open) {
-      setTyped('')
-      setSubmitting(false)
-    }
-  }, [open])
+  useLayoutEffect(() => {
+    setTyped('')
+    setSubmitting(false)
+  }, [open, title, confirmTarget])
 
   const needsTyping = Boolean(confirmTarget && confirmTarget.length > 0)
   const canConfirm = !needsTyping || typed.trim() === confirmTarget
 
   const handleOk = async () => {
     if (!canConfirm || submitting || loading) return
+    const lease = requests.begin()
+    if (!lease.current()) return
     setSubmitting(true)
     try {
       await onConfirm()
     } finally {
-      setSubmitting(false)
+      if (lease.current()) setSubmitting(false)
     }
   }
 

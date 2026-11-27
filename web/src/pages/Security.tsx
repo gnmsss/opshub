@@ -1,3 +1,4 @@
+import { effectiveServerId } from '../hostScope.mjs'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Card, Empty, Flex, Select, Tabs } from 'antd'
@@ -17,6 +18,11 @@ import { useHostScope } from '../contexts/HostScopeContext'
 
 // Note: SecurityPage preserves strictly 5 top-level tabs and EEFeaturePreview guards via SecurityWave56Tabs.
 export default function SecurityPage() {
+  const { scopeServerId } = useHostScope()
+  return <ScopedSecurityPage key={scopeServerId} />
+}
+
+function ScopedSecurityPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'firewall'
@@ -35,17 +41,13 @@ export default function SecurityPage() {
     webApi.sites().then(setSites).catch(() => setSites([]))
   }, [])
 
-  const [selectedServerId, setSelectedServerId] = useState<string | undefined>(
+  const [localServerId, setSelectedServerId] = useState<string | undefined>(
     scopeServerId !== 'all' ? scopeServerId : servers[0]?.id,
   )
 
-  useEffect(() => {
-    if (scopeServerId !== 'all') {
-      setSelectedServerId(scopeServerId)
-    } else if (!selectedServerId && servers.length > 0) {
-      setSelectedServerId(servers[0].id)
-    }
-  }, [scopeServerId, servers, selectedServerId])
+  const selectedServerId = effectiveServerId(scopeServerId, localServerId ?? servers[0]?.id)
+  const scopedServers = scopeServerId === 'all' ? servers : servers.filter(s => s.id === scopeServerId)
+  const scopedSites = scopeServerId === 'all' ? sites : sites.filter(s => s.server_id === scopeServerId)
 
   const selectedServer = servers.find((s) => s.id === selectedServerId)
   const needsHostPicker = tab === 'firewall' || tab === 'ssh' || tab === 'fail2ban'
@@ -58,7 +60,7 @@ export default function SecurityPage() {
         badge={<StatusPill tone="ok" label="防误锁安全红线已启" />}
         subtitle="系统防火墙、SSH 安全加固、Fail2ban 防爆破、站点 WAF 与防篡改、CIS 安全基线体检"
         extra={
-          needsHostPicker && servers.length > 0 ? (
+          needsHostPicker && scopeServerId === 'all' && servers.length > 0 ? (
             <Select
               value={selectedServerId}
               onChange={setSelectedServerId}
@@ -83,7 +85,7 @@ export default function SecurityPage() {
               label: '系统防火墙',
               children: selectedServerId ? (
                 <HostFirewallPanel
-                  serverId={selectedServerId}
+                  key={selectedServerId} serverId={selectedServerId}
                   online={selectedServer?.online ?? true}
                 />
               ) : (
@@ -95,7 +97,7 @@ export default function SecurityPage() {
               label: 'SSH 安全加固',
               children: (
                 <SSHHardeningTab
-                  serverId={selectedServerId}
+                  key={selectedServerId} serverId={selectedServerId}
                   online={selectedServer?.online ?? false}
                 />
               ),
@@ -105,7 +107,7 @@ export default function SecurityPage() {
               label: 'Fail2ban 防爆破',
               children: (
                 <Fail2banTab
-                  serverId={selectedServerId}
+                  key={selectedServerId} serverId={selectedServerId}
                   online={selectedServer?.online ?? false}
                 />
               ),
@@ -118,7 +120,7 @@ export default function SecurityPage() {
                   {!capabilities.features.waf_tamper && <StatusPill tone="ee" dot={false} label="EE" />}
                 </Flex>
               ),
-              children: <WAFTamperTab sites={sites} servers={servers} />,
+              children: <WAFTamperTab key={scopeServerId} scopeServerId={scopeServerId} sites={scopedSites} servers={scopedServers} />,
             },
             {
               key: 'cis',
@@ -128,7 +130,7 @@ export default function SecurityPage() {
                   {!hasBaselineEE && <StatusPill tone="ee" dot={false} label="EE" />}
                 </Flex>
               ),
-              children: <CISBaselineTab servers={servers} defaultServerId={selectedServerId} />,
+              children: <CISBaselineTab servers={scopedServers} defaultServerId={selectedServerId} serverId={scopeServerId === 'all' ? undefined : scopeServerId} />,
             },
           ]}
         />

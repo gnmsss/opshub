@@ -1,3 +1,5 @@
+import { useRequestScope } from '../hooks/useRequestScope'
+import { useScopedModal } from '../hooks/useScopedModal'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { App, Button, Card, Descriptions, Flex, Modal, Popconfirm, Space, Switch, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
@@ -87,14 +89,16 @@ function duration(r: BackupRecord) {
 }
 
 export default function BackupsPage() {
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
   const { scopeServerId } = useHostScope()
+  const modal = useScopedModal(scopeServerId)
+  const actions = useRequestScope(scopeServerId)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'jobs'
   const filters = params.getAll('job')
   const jobFilter = backupJobFilter(filters)
-  const scope = jobFilter === undefined ? 'invalid' : jobFilter === null ? 'all' : `job:${jobFilter}`
-  const view = JSON.stringify([tab, filters])
+  const scope = JSON.stringify([scopeServerId, jobFilter === undefined ? 'invalid' : jobFilter])
+  const view = JSON.stringify([scopeServerId, tab, filters])
   const gate = useRef(createBackupReadGate()).current
   const clipboardGate = useRef(createBackupClipboardGate()).current
   const mounted = useRef(false)
@@ -109,6 +113,8 @@ export default function BackupsPage() {
   const [editingJob, setEditingJob] = useState<{ job: BackupJob | null } | null>(null)
   const [editingStorage, setEditingStorage] = useState<{ storage: BackupStorage | null } | null>(null)
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null)
+
+  useLayoutEffect(() => { setEditingJob(null); setRestoreTarget(null) }, [scopeServerId])
 
   const resetCopy = useCallback(() => {
     copyRef.current = null
@@ -197,7 +203,7 @@ export default function BackupsPage() {
     setSelected(choice)
   }
   const showingEvidence = selected?.view === view && tab === 'records'
-  const selectedRow = showingEvidence && snapshot ? findBackupRecord(snapshot.records, selected.id, jobFilter) : null
+  const selectedRow = showingEvidence && snapshot ? findBackupRecord(scopedRecords, selected.id, jobFilter) : null
   const evidence = selectedRow ? backupRecordEvidence(selectedRow) : null
   const copyEvidence = async () => {
     if (!selected || !selectedRow || evidence?.state !== 'recorded' || !snapshot || copyRef.current) return
@@ -239,8 +245,11 @@ export default function BackupsPage() {
   }
 
   const executeRestore = async (r: BackupRecord) => {
+    const lease = actions.begin()
+    if (!lease.current()) return
     if (r.kind === 'mysql') {
       const observed = await requestMySQLRestore(r.id)
+      if (!lease.current()) return
       const notice = { title: observed.title, content: observed.detail }
       setRestoreTarget(null)
       if (observed.status === 'command_exit_zero_unverified' || observed.status === 'not_dispatched') modal.info(notice)
@@ -250,9 +259,11 @@ export default function BackupsPage() {
     const targetName = r.label || r.source?.database || r.source?.path || `record:${r.id}`
     try {
       await backupApi.restore(r.id, { confirm_target: targetName, require_confirm: true })
+      if (!lease.current()) return
       message.success(r.kind === 'redis' ? 'Redis 在线恢复命令已执行完成' : '恢复完成')
       setRestoreTarget(null)
     } catch (e) {
+      if (!lease.current()) return
       setRestoreTarget(null)
       modal.error({ title: '恢复失败', content: <pre style={{ whiteSpace: 'pre-wrap' }}>{(e as Error).message}</pre> })
     }
@@ -260,7 +271,7 @@ export default function BackupsPage() {
 
   const navigate = (next: Record<string, string>) => {
     clearEvidence()
-    const nextView = JSON.stringify([next.tab || 'jobs', next.job ? [next.job] : []])
+    const nextView = JSON.stringify([scopeServerId, next.tab || 'jobs', next.job ? [next.job] : []])
     if (nextView !== view) activeView.current = null
     setParams(next)
   }
@@ -447,7 +458,7 @@ export default function BackupsPage() {
               <>
                 {jobFilter && (
                   <Space style={{ marginBottom: 12 }}>
-                    <span>任务：{jobs.find((j) => j.id === jobFilter)?.name}</span>
+                    <span>任务：{scopedJobs.find((j) => j.id === jobFilter)?.name}</span>
                     <Typography.Link onClick={() => navigate({ tab: 'records' })}>显示全部</Typography.Link>
                   </Space>
                 )}
@@ -663,6 +674,8 @@ export default function BackupsPage() {
         </Space>
       </Modal>
       <JobFormModal
+        key={scopeServerId}
+        scopeServerId={scopeServerId}
         open={editingJob !== null}
         job={editingJob?.job ?? null}
         storages={storages}

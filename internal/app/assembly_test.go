@@ -61,7 +61,7 @@ func TestExtensionAssemblySmokeCEAndEE(t *testing.T) {
 	}
 	entAdapter := entitlementinfra.NewStoreAdapter(st)
 	entSvc := entitlementapp.NewService(
-		entitlementapp.Config{Version: "2.0.0-test"},
+		entitlementapp.Config{Version: "2.0.0-test", BuildEdition: app.BuildEdition},
 		entitlementdomain.NewEd25519LicenseVerifier(pub),
 		entAdapter,
 		entAdapter,
@@ -95,6 +95,16 @@ func TestExtensionAssemblySmokeCEAndEE(t *testing.T) {
 		return rec
 	}
 
+	for _, endpoint := range []string{"/api/public/bootstrap", "/api/system/capabilities"} {
+		r := doReq(http.MethodGet, endpoint)
+		var snapshot struct {
+			Edition      string `json:"edition"`
+			BuildEdition string `json:"build_edition"`
+		}
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &snapshot) != nil || snapshot.Edition != "ce" || snapshot.BuildEdition != app.BuildEdition {
+			t.Fatalf("injected build identity: %s %s", endpoint, r.Body.String())
+		}
+	}
 	if app.BuildEdition == "ce" {
 		if len(reg.Names()) != 0 {
 			t.Fatalf("CE build must register 0 extensions, got %v", reg.Names())

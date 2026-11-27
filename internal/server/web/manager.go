@@ -1,21 +1,15 @@
 package web
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
-
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	agentv1 "opshub/gen/opshub/agent/v1"
 	sitedomain "opshub/internal/modules/site/domain"
@@ -154,147 +148,6 @@ func (m *Manager) env(ctx context.Context, serverID string) (*Env, agentv1.Agent
 
 // ---- environment ----
 
-// Detection describes what a server already has.
-type Detection struct {
-	DockerStatus string `json:"docker_status"` // verified | unknown | not_checked
-	NativeStatus string `json:"native_status"` // verified | path_missing | unknown | not_checked
-	ConfigStatus string `json:"config_status"` // include_verified | include_missing | file_missing | unknown | not_checked
-
-	Docker        bool   `json:"docker"`
-	NativeNginx   bool   `json:"native_nginx"`
-	NativeVersion string `json:"native_version,omitempty"`
-	ConfDIncluded bool   `json:"conf_d_included"` // /etc/nginx/nginx.conf includes conf.d/*.conf
-}
-
-var versionRe = regexp.MustCompile(`nginx/(\d+\.\d+\.\d+)`)
-
-func nginxVersion(out string) string {
-	if m := versionRe.FindStringSubmatch(out); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-// UncheckedDetection does not infer absence from an unavailable control channel.
-func UncheckedDetection() *Detection {
-	return &Detection{DockerStatus: "not_checked", NativeStatus: "not_checked", ConfigStatus: "not_checked"}
-}
-
-func (m *Manager) Detect(ctx context.Context, c agentv1.AgentControlServiceClient) *Detection {
-	d := UncheckedDetection()
-	if ctx.Err() != nil {
-		return d
-	}
-	dockerCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	_, err := docker.New(c).Info(dockerCtx)
-	d.DockerStatus = "unknown"
-	if err == nil && dockerCtx.Err() == nil {
-		d.Docker = true
-		d.DockerStatus = "verified"
-	}
-	cancel()
-	if ctx.Err() != nil {
-		return d
-	}
-	commandCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	var output strings.Builder
-	seenOutput := false
-	err = docker.Run(commandCtx, c, "/", []string{"nginx", "-v"}, 10*time.Second, func(chunk []byte) {
-		if len(chunk) > 0 {
-			seenOutput = true
-		}
-		output.Write(chunk)
-	})
-	d.NativeStatus = "unknown"
-	if commandCtx.Err() == nil {
-		if err == nil {
-			d.NativeNginx = true
-			d.NativeStatus = "verified"
-			d.NativeVersion = nginxVersion(output.String())
-		} else if !seenOutput && status.Code(err) == codes.NotFound {
-			// Current Agent maps only exec.ErrNotFound to this status. This proves
-			// PATH lookup failure in that execution environment, not host-wide absence.
-			d.NativeStatus = "path_missing"
-		}
-	}
-	cancel()
-	if ctx.Err() != nil {
-		return d
-	}
-	readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	d.ConfigStatus = detectNativeConfig(readCtx, c)
-	d.ConfDIncluded = d.ConfigStatus == "include_verified"
-	return d
-}
-
-func detectNativeConfig(ctx context.Context, c agentv1.AgentControlServiceClient) string {
-	stream, err := c.ReadFile(ctx, &agentv1.ReadFileRequest{Path: "/etc/nginx/nginx.conf", MaxSize: 16 << 20})
-	if err != nil {
-		if ctx.Err() == nil && status.Code(err) == codes.NotFound {
-			return "file_missing"
-		}
-		return "unknown"
-	}
-	var buf bytes.Buffer
-	seen := false
-	for {
-		msg, err := stream.Recv()
-		if ctx.Err() != nil {
-			return "unknown"
-		}
-		if err == io.EOF {
-			if regexp.MustCompile(`(?m)^\s*include\s+/etc/nginx/conf\.d/\*\.conf\s*;`).Match(buf.Bytes()) {
-				return "include_verified"
-			}
-			return "include_missing"
-		}
-		if err != nil {
-			if !seen && status.Code(err) == codes.NotFound {
-				return "file_missing"
-			}
-			return "unknown"
-		}
-		if msg == nil {
-			return "unknown"
-		}
-		seen = true
-		if buf.Len()+len(msg.GetData()) > 16<<20 {
-			return "unknown"
-		}
-		buf.Write(msg.GetData())
-	}
-}
-
-// nativePreflight is read-only and intentionally does not call Detect: Detect
-// probes Docker and returns display states rather than a setup admission error.
-// This preserves the existing include-pattern requirement, not a full Nginx
-// parser or protection against changes after the check.
-func nativePreflight(ctx context.Context, c agentv1.AgentControlServiceClient) error {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if _, err := remote.Output(ctx, c, []string{"nginx", "-v"}, 10*time.Second); err != nil {
-		return fmt.Errorf("无法确认本机 Nginx 命令可用（命令或通信失败）：%w", err)
-	}
-	conf, ok, err := remote.ReadFile(ctx, c, "/etc/nginx/nginx.conf")
-	if err != nil {
-		return fmt.Errorf("无法读取 /etc/nginx/nginx.conf，未执行环境写入：%w", err)
-	}
-	if !ok {
-		return errors.New("无法确认 /etc/nginx/nginx.conf 存在，未执行环境写入")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if !regexp.MustCompile(`(?m)^\s*include\s+/etc/nginx/conf\.d/\*\.conf\s*;`).Match(conf) {
-		return errors.New("/etc/nginx/nginx.conf 中没有 include /etc/nginx/conf.d/*.conf;，请先添加后再试")
-	}
-	return nil
-}
-
 // SetupEnv prepares a server for hosting websites and records the
 // environment. Existing sites are re-applied (e.g. after changing ports).
 func (m *Manager) SetupEnv(ctx context.Context, e *store.WebEnv, logf func(string)) error {
@@ -329,7 +182,10 @@ func (m *Manager) setupEnvWithAdmission(ctx context.Context, e *store.WebEnv, c 
 		}
 	}()
 	if e.Mode != "docker" {
-		if err := nativePreflight(ctx, c); err != nil {
+		if err := nativePreflight(ctx, c, e); err != nil {
+			if reason, ok := err.(nativePreflightError); ok && diagnostic != nil {
+				diagnostic.PreflightReason = string(reason)
+			}
 			return err
 		}
 		if err := ctx.Err(); err != nil {

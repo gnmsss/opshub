@@ -218,9 +218,9 @@ func (s *Service) AckEvent(ctx context.Context, orgID, id string) (*domain.Alert
 }
 
 // ActiveAlertCounts returns firing alert counts grouped by severity.
-func (s *Service) ActiveAlertCounts(ctx context.Context, orgID string) (domain.ActiveAlertCounts, error) {
+func (s *Service) ActiveAlertCounts(ctx context.Context, orgID string, serverIDs ...string) (domain.ActiveAlertCounts, error) {
 	if orgID == "" {
 		orgID = domain.DefaultOrgID
 	}
-	return s.events.ActiveAlertCounts(ctx, orgID)
+	return s.events.ActiveAlertCounts(ctx, orgID, serverIDs...)
 }

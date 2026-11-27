@@ -173,16 +173,17 @@ type Port struct {
 }
 
 type Container struct {
-	ID      string            `json:"id"`
-	Name    string            `json:"name"`
-	Image   string            `json:"image"`
-	ImageID string            `json:"image_id"`
-	Command string            `json:"command"`
-	Created int64             `json:"created"`
-	State   string            `json:"state"`
-	Status  string            `json:"status"`
-	Ports   []Port            `json:"ports"`
-	Labels  map[string]string `json:"labels"`
+	NetworkMode string            `json:"network_mode,omitempty"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Image       string            `json:"image"`
+	ImageID     string            `json:"image_id"`
+	Command     string            `json:"command"`
+	Created     int64             `json:"created"`
+	State       string            `json:"state"`
+	Status      string            `json:"status"`
+	Ports       []Port            `json:"ports"`
+	Labels      map[string]string `json:"labels"`
 	// Compose metadata (from labels), empty for standalone containers.
 	Project string `json:"project,omitempty"`
 	Service string `json:"service,omitempty"`
@@ -211,7 +212,8 @@ func (c Client) Containers(ctx context.Context) ([]Container, error) {
 			PublicPort  int
 			Type        string
 		}
-		Labels map[string]string
+		Labels     map[string]string
+		HostConfig struct{ NetworkMode string }
 	}
 	if err := c.Do(ctx, http.MethodGet, "/containers/json?all=1", nil, &raw); err != nil {
 		return nil, err
@@ -240,6 +242,7 @@ func (c Client) Containers(ctx context.Context) ([]Container, error) {
 			ID: r.ID, Name: name, Image: r.Image, ImageID: r.ImageID, Command: r.Command,
 			Created: r.Created, State: r.State, Status: r.Status, Ports: ports, Labels: r.Labels,
 			Project: r.Labels[labelProject], Service: r.Labels[labelService],
+			NetworkMode: r.HostConfig.NetworkMode,
 		})
 	}
 	return out, nil

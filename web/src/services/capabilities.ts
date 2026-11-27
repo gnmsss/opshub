@@ -23,6 +23,7 @@ export interface WhiteLabelFields {
 }
 
 export interface PublicBootstrap {
+  build_edition?: 'ce' | 'ee'
   brand_name: string
   edition: 'ce' | 'ee'
   default_theme: DefaultThemeSetting
@@ -101,6 +102,7 @@ export interface ExtraNavItem {
 }
 
 export interface SystemCapabilities {
+  build_edition?: 'ce' | 'ee'
   edition: 'ce' | 'ee'
   version: string
   org_id: string
@@ -131,6 +133,7 @@ export interface CapabilitiesResult {
 }
 
 export const DEFAULT_PUBLIC_BOOTSTRAP: PublicBootstrap = {
+  build_edition: 'ce',
   brand_name: 'OpsHub',
   edition: 'ce',
   default_theme: 'dark',
@@ -180,6 +183,7 @@ export function makeQuotaMetric(used: number, limit: number, softLimited = true)
 
 export function createFallbackCapabilities(hostCount = 0): SystemCapabilities {
   return {
+    build_edition: 'ce',
     edition: 'ce',
     version: '2.0.0',
     org_id: 'default',
@@ -272,6 +276,7 @@ function isValidBootstrap(data: unknown): data is PublicBootstrap {
   const d = data as Record<string, unknown>
   return (
     typeof d.brand_name === 'string' &&
+    (d.build_edition === undefined || d.build_edition === 'ce' || d.build_edition === 'ee') &&
     (d.edition === 'ce' || d.edition === 'ee') &&
     isValidTheme(d.default_theme) &&
     Array.isArray(d.auth_providers)
@@ -323,6 +328,7 @@ function isValidCapabilities(data: unknown): data is SystemCapabilities {
   if (!data || typeof data !== 'object') return false
   const d = data as Record<string, unknown>
   if (d.edition !== 'ce' && d.edition !== 'ee') return false
+  if (d.build_edition !== undefined && d.build_edition !== 'ce' && d.build_edition !== 'ee') return false
   const quotas = d.quotas as Record<string, unknown> | undefined
   const features = d.features as Record<string, unknown> | undefined
   const license = d.license as Record<string, unknown> | undefined

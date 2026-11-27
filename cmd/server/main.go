@@ -470,11 +470,12 @@ func bootNormalRuntime(ctx context.Context, resolved *platformconfig.ResolvedCon
 	}, 10*time.Second, ha.LeaseCronScheduler)
 
 	entAdapter := entitlementinfra.NewStoreAdapter(st)
-	entSvc := entitlementapp.NewService(entitlementapp.Config{Version: version.Version}, nil, entAdapter, entAdapter)
+	entSvc := entitlementapp.NewService(entitlementapp.Config{Version: version.Version, BuildEdition: app.BuildEdition}, nil, entAdapter, entAdapter)
 
 	bus := eventbus.New(256, 2, log)
 
 	h := hub.New(st, log)
+	h.SetTrustedProxies(opts.trustedProxies)
 	h.SetQuotaGuard(entSvc)
 	h.SetEventBus(bus)
 	h.SetMTLS(caMgr.HubConfig(opts.disableLegacyAgentAuth))
@@ -661,7 +662,7 @@ func serve(args []string) error {
 	acmeDir := fs.String("acme-directory", envOr("OPSHUB_ACME_DIRECTORY", web.LetsEncrypt), "ACME directory URL for certificates")
 	acmeCA := fs.String("acme-ca-cert", envOr("OPSHUB_ACME_CA_CERT", ""), "extra trusted CA for the ACME server's TLS (test CAs only)")
 	agentDir := fs.String("agent-dir", envOr("OPSHUB_AGENT_DIR", ""), "directory with agent binaries opshub-agent-<os>-<arch> (default: <data>/agents)")
-	trustedProxiesRaw := fs.String("trusted-proxies", envOr("OPSHUB_TRUSTED_PROXIES", ""), "comma-separated trusted reverse proxy CIDRs or IPs for X-Forwarded-For rate limiting (default: empty, trust RemoteAddr only)")
+	trustedProxiesRaw := fs.String("trusted-proxies", envOr("OPSHUB_TRUSTED_PROXIES", ""), "comma-separated trusted reverse proxy CIDRs or IPs for sanitized HTTP/gRPC forwarded headers; never combine loopback L4 TLS passthrough and --trusted-proxies=127.0.0.1 on the same listener (default: empty, trust RemoteAddr only)")
 	maxUploadDefault := int64(512 << 20)
 	if v := strings.TrimSpace(os.Getenv("OPSHUB_MAX_UPLOAD_BYTES")); v != "" {
 		if parsed, perr := strconv.ParseInt(v, 10, 64); perr == nil && parsed > 0 {

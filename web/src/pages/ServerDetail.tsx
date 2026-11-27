@@ -1,3 +1,5 @@
+import { useRequestScope } from '../hooks/useRequestScope'
+import { resolveServerDisplayIPs } from '../utils/serverIp'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { App, Button, Card, Col, Descriptions, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Spin, Tabs, Tag, Typography } from 'antd'
@@ -129,6 +131,7 @@ function AgentServerDetail({ id }: { id: string }) {
     rawTab === 'compose-receipts' || composeAttempt ? 'receipts' : 'containers',
   )
 
+  const actions = useRequestScope(id)
   const [server, setServer] = useState<Server | null>(null)
   const [groups, setGroups] = useState<ServerGroup[]>([])
   const [metaModalOpen, setMetaModalOpen] = useState(false)
@@ -212,7 +215,9 @@ function AgentServerDetail({ id }: { id: string }) {
 
   const saveMeta = async () => {
     if (!server) return
+    const lease = actions.begin()
     const v = await metaForm.validateFields()
+    if (!lease.current()) return
     setMetaSaving(true)
     try {
       await wave1Api.updateServerMetadata(server.id, {
@@ -271,7 +276,8 @@ function AgentServerDetail({ id }: { id: string }) {
     now: performance.now(),
   })
   const tunnelReady = Boolean(server.online && server.agent_control_tunnel_attached !== false)
-  const primaryIp = server.remote_addr || server.host.ip_addrs?.find((ip) => !ip.includes(':')) || '—'
+  const displayIPs = resolveServerDisplayIPs(server)
+  const primaryIp = displayIPs.primary || '—'
   const appShellHasBanner =
     capabilities.license.status === 'expired' ||
     capabilities.license.status === 'invalid' ||
@@ -421,7 +427,7 @@ function AgentServerDetail({ id }: { id: string }) {
                               label: 'IP 地址',
                               children: (
                                 <span className="oh-mono">
-                                  {(server.host.ip_addrs ?? []).filter((ip) => !ip.includes(':')).join(', ') || primaryIp}
+                                  {[displayIPs.publicIPs.length ? `公网 ${displayIPs.publicIPs.join(', ')}` : '', displayIPs.privateIPs.length ? `内网 ${displayIPs.privateIPs.join(', ')}` : ''].filter(Boolean).join(' · ') || '—'}
                                 </span>
                               ),
                             },

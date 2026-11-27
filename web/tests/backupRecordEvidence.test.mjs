@@ -166,7 +166,7 @@ test('page wiring reuses GET snapshots only; selection and copy are not new arch
   assert.match(page, /background && previous\.scope === scope && previous\.phase === 'ready'/)
   assert.match(page, /if \(runningScope !== scope\) return/)
   assert.match(page, /snapshot && r\.status !== 'running'/)
-  assert.match(page, /showingEvidence && snapshot \? findBackupRecord\(snapshot\.records/)
+  assert.match(page, /showingEvidence && snapshot \? findBackupRecord\(scopedRecords/)
   assert.match(page, /if \(gate\.matches\(token\)\) setRead\(\{ scope, phase: 'failed' \}\)/)
   assert.match(page, /activeView\.current === view && selectedRef\.current === selected && gate\.matches\(snapshot\.token\)/)
   const handler = page.slice(page.indexOf('  const chooseEvidence'), page.indexOf('  const runJob'))

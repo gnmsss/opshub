@@ -401,6 +401,7 @@ export default function SetupPage() {
             <OpsHubLogo
               size={36}
               edition={bootstrap.edition}
+            buildEdition={bootstrap.build_edition}
               brandName={bootstrap.brand_name || 'OpsHub'}
               logoSvg={bootstrap.logo_svg}
               hideBadge={bootstrap.hide_badge}

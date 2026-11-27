@@ -245,6 +245,23 @@ func (s *Service) execBuiltinFileOp(stream agentv1.AgentControlService_ExecServe
 		err error
 	)
 	switch op {
+	case "resolve_executable":
+		var req struct {
+			Name string `json:"name"`
+		}
+		if len(stdin) == 0 {
+			req.Name = "nginx"
+		} else if json.Unmarshal(stdin, &req) != nil {
+			return status.Error(codes.InvalidArgument, "invalid executable lookup")
+		}
+		if req.Name != "nginx" {
+			return status.Error(codes.InvalidArgument, "only nginx lookup is supported")
+		}
+		p, lookupErr := resolveExecutable(req.Name, "", terminalEnv())
+		if lookupErr != nil {
+			return execStartStatus(lookupErr)
+		}
+		out = map[string]string{"path": p}
 	case "compress":
 		var req CompressRequest
 		if uerr := json.Unmarshal(stdin, &req); uerr != nil {

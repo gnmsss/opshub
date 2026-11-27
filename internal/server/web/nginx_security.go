@@ -41,10 +41,10 @@ var (
 		"/etc", "/proc", "/sys", "/dev", "/root", "/boot",
 		"/bin", "/sbin", "/lib", "/lib64", "/usr",
 	}
-	nginxTestLineRe         = regexp.MustCompile(`in\s+\S+:(\d+)\b`)
-	nginxFallbackLineRe     = regexp.MustCompile(`:(\d+)\s*$`)
-	nginxTimestampLineRe    = regexp.MustCompile(`^\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\[(emerg|alert|crit|error|warn|notice)\]`)
-	nginxManagedWAFIncludeRe = regexp.MustCompile(`^(?:/etc/nginx/opshub-waf|/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*/nginx/opshub-waf)/site-[0-9]+\*?\.conf$`)
+	nginxTestLineRe          = regexp.MustCompile(`in\s+\S+:(\d+)\b`)
+	nginxFallbackLineRe      = regexp.MustCompile(`:(\d+)\s*$`)
+	nginxTimestampLineRe     = regexp.MustCompile(`^\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\[(emerg|alert|crit|error|warn|notice)\]`)
+	nginxManagedWAFIncludeRe = regexp.MustCompile(`^(?:/etc/nginx/opshub-waf|/[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*/nginx/opshub-waf)/site-[0-9]+\*?\.conf$`)
 )
 
 // ValidateExtraDirectives rejects dangerous or injection-prone Nginx directives

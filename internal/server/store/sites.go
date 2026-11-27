@@ -65,6 +65,8 @@ func (s *Store) DeleteSetting(ctx context.Context, key string) error {
 
 // WebEnv describes how websites are served on a server.
 type WebEnv struct {
+	NginxBin     string `json:"nginx_bin,omitempty"`
+	NginxConfDir string `json:"nginx_conf_dir,omitempty"`
 	ServerID     string `json:"server_id"`
 	Mode         string `json:"mode"`     // "docker" (OpsHub-managed nginx container) | "native"
 	BaseDir      string `json:"base_dir"` // docker mode: root of configs, certs, sites
@@ -76,9 +78,9 @@ type WebEnv struct {
 
 func (s *Store) GetWebEnv(ctx context.Context, serverID string) (*WebEnv, error) {
 	e := &WebEnv{}
-	err := s.db.QueryRowContext(ctx, `SELECT server_id, mode, base_dir, http_port, https_port, nginx_version, created_at
+	err := s.db.QueryRowContext(ctx, `SELECT server_id, mode, base_dir, http_port, https_port, nginx_version, created_at, nginx_bin, nginx_conf_dir
 		FROM web_envs WHERE server_id = ?`, serverID).
-		Scan(&e.ServerID, &e.Mode, &e.BaseDir, &e.HTTPPort, &e.HTTPSPort, &e.NginxVersion, &e.CreatedAt)
+		Scan(&e.ServerID, &e.Mode, &e.BaseDir, &e.HTTPPort, &e.HTTPSPort, &e.NginxVersion, &e.CreatedAt, &e.NginxBin, &e.NginxConfDir)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -89,11 +91,12 @@ func (s *Store) SaveWebEnv(ctx context.Context, e *WebEnv) error {
 	if e.CreatedAt == 0 {
 		e.CreatedAt = time.Now().Unix()
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO web_envs (server_id, mode, base_dir, http_port, https_port, nginx_version, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO web_envs (server_id, mode, base_dir, http_port, https_port, nginx_version, created_at, nginx_bin, nginx_conf_dir)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(server_id) DO UPDATE SET mode = excluded.mode, base_dir = excluded.base_dir,
-			http_port = excluded.http_port, https_port = excluded.https_port, nginx_version = excluded.nginx_version`,
-		e.ServerID, e.Mode, e.BaseDir, e.HTTPPort, e.HTTPSPort, e.NginxVersion, e.CreatedAt)
+			http_port = excluded.http_port, https_port = excluded.https_port, nginx_version = excluded.nginx_version,
+			nginx_bin = excluded.nginx_bin, nginx_conf_dir = excluded.nginx_conf_dir`,
+		e.ServerID, e.Mode, e.BaseDir, e.HTTPPort, e.HTTPSPort, e.NginxVersion, e.CreatedAt, e.NginxBin, e.NginxConfDir)
 	return err
 }
 

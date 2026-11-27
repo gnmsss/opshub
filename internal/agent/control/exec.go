@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"sync"
@@ -56,10 +57,15 @@ func (s *Service) Exec(req *agentv1.ExecRequest, stream agentv1.AgentControlServ
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(t)*time.Second)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	env := completeExecEnv(append(terminalEnv(), req.GetEnv()...))
+	bin, err := resolveExecutable(argv[0], req.GetDir(), env)
+	if err != nil {
+		return execStartStatus(err)
+	}
+	cmd := exec.CommandContext(ctx, bin, argv[1:]...)
 	configureProcessGroup(cmd)
 	cmd.Dir = req.GetDir()
-	cmd.Env = append(terminalEnv(), req.GetEnv()...)
+	cmd.Env = env
 	cmd.Env = append(cmd.Env, "TERM=dumb", "NO_COLOR=1")
 	cmd.WaitDelay = 5 * time.Second
 	if len(req.GetStdin()) > 0 {
@@ -70,7 +76,7 @@ func (s *Service) Exec(req *agentv1.ExecRequest, stream agentv1.AgentControlServ
 	cmd.Stderr = streamWriter{mu: &mu, stream: stream, stderr: true}
 
 	s.log.Info("exec", "argv", argv, "dir", cmd.Dir)
-	err := cmd.Run()
+	err = cmd.Run()
 	code := 0
 	var ee *exec.ExitError
 	switch {
@@ -80,15 +86,24 @@ func (s *Service) Exec(req *agentv1.ExecRequest, stream agentv1.AgentControlServ
 		if ctx.Err() == context.DeadlineExceeded {
 			return status.Error(codes.DeadlineExceeded, "command timed out")
 		}
-	case errors.Is(err, exec.ErrNotFound):
-		return status.Errorf(codes.NotFound, "%v", err)
 	default:
 		if ctx.Err() != nil {
 			return status.FromContextError(ctx.Err()).Err()
 		}
-		return status.Errorf(codes.FailedPrecondition, "%v", err)
+		return execStartStatus(err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	return stream.Send(&agentv1.ExecResponse{Payload: &agentv1.ExecResponse_ExitCode{ExitCode: int32(code)}})
+}
+
+func execStartStatus(err error) error {
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return status.Errorf(codes.PermissionDenied, "%v", err)
+	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
+		return status.Errorf(codes.NotFound, "%v", err)
+	default:
+		return status.Errorf(codes.FailedPrecondition, "%v", err)
+	}
 }
