@@ -21,8 +21,8 @@ func TestPostgresNativeNginxPathMigrationAndRoundTrip(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	// Simulate a partially applied upgrade: preserve nginx_bin and legacy row data,
-	// omit nginx_conf_dir and rerun the final migration through OpenPostgres.
-	if _, err = st.PlatformDB().ExecContext(ctx, `ALTER TABLE web_envs DROP COLUMN nginx_conf_dir; DELETE FROM schema_version WHERE version=(SELECT MAX(version) FROM schema_version)`); err != nil {
+	// omit nginx_conf_dir and rerun the v44 upgrade through OpenPostgres.
+	if _, err = st.PlatformDB().ExecContext(ctx, `ALTER TABLE web_envs DROP COLUMN nginx_conf_dir; DELETE FROM schema_version WHERE version >= 44`); err != nil {
 		t.Fatal(err)
 	}
 	if err = st.Close(); err != nil {

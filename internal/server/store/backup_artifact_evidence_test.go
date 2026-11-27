@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	platformdb "opshub/internal/platform/db"
 )
 
 func TestBackupArtifactEvidenceAtomic(t *testing.T) {
@@ -154,8 +152,12 @@ func TestBackupArtifactEvidenceMigrationLeavesPriorRecordUnverified(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	old := &Store{db: platformdb.Wrap(db, platformdb.DialectSQLite)}
-	host := artifactTestServer(t, old, "prior-synthetic-host")
+	// Seed with the columns that actually existed before this migration.
+	const host = "prior-synthetic-host"
+	if _, err := db.ExecContext(ctx, `INSERT INTO servers(id,name,secret_hash,created_at,mode)
+	  VALUES (?, ?, 'synthetic', 100, 'agent')`, host, host); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO backup_records
 	  (server_id,kind,source,label,storage_id,location,size,status,started_at,finished_at)
 	  VALUES (?, 'dir','{}','fixture',1,'/prior/fixture.tar.gz',123,'success',100,101)`, host); err != nil {

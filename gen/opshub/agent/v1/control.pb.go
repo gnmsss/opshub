@@ -21,6 +21,618 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type DiscoverNginxSitesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NginxBin      string                 `protobuf:"bytes,1,opt,name=nginx_bin,json=nginxBin,proto3" json:"nginx_bin,omitempty"`
+	NginxConfDir  string                 `protobuf:"bytes,2,opt,name=nginx_conf_dir,json=nginxConfDir,proto3" json:"nginx_conf_dir,omitempty"`
+	DockerManaged bool                   `protobuf:"varint,3,opt,name=docker_managed,json=dockerManaged,proto3" json:"docker_managed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverNginxSitesRequest) Reset() {
+	*x = DiscoverNginxSitesRequest{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverNginxSitesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverNginxSitesRequest) ProtoMessage() {}
+
+func (x *DiscoverNginxSitesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverNginxSitesRequest.ProtoReflect.Descriptor instead.
+func (*DiscoverNginxSitesRequest) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *DiscoverNginxSitesRequest) GetNginxBin() string {
+	if x != nil {
+		return x.NginxBin
+	}
+	return ""
+}
+
+func (x *DiscoverNginxSitesRequest) GetNginxConfDir() string {
+	if x != nil {
+		return x.NginxConfDir
+	}
+	return ""
+}
+
+func (x *DiscoverNginxSitesRequest) GetDockerManaged() bool {
+	if x != nil {
+		return x.DockerManaged
+	}
+	return false
+}
+
+type DiscoverNginxSitesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	DiscoveryMode string                 `protobuf:"bytes,2,opt,name=discovery_mode,json=discoveryMode,proto3" json:"discovery_mode,omitempty"`
+	Entries       []*NginxInventoryEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	Truncated     bool                   `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Warnings      []string               `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverNginxSitesResponse) Reset() {
+	*x = DiscoverNginxSitesResponse{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverNginxSitesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverNginxSitesResponse) ProtoMessage() {}
+
+func (x *DiscoverNginxSitesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverNginxSitesResponse.ProtoReflect.Descriptor instead.
+func (*DiscoverNginxSitesResponse) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DiscoverNginxSitesResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DiscoverNginxSitesResponse) GetDiscoveryMode() string {
+	if x != nil {
+		return x.DiscoveryMode
+	}
+	return ""
+}
+
+func (x *DiscoverNginxSitesResponse) GetEntries() []*NginxInventoryEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *DiscoverNginxSitesResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *DiscoverNginxSitesResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+type NginxInventoryEntry struct {
+	state               protoimpl.MessageState       `protogen:"open.v1"`
+	Id                  string                       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Protocol            string                       `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Names               []string                     `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
+	Kinds               []string                     `protobuf:"bytes,4,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	Sources             []*NginxInventorySource      `protobuf:"bytes,5,rep,name=sources,proto3" json:"sources,omitempty"`
+	Listeners           []*NginxInventoryListener    `protobuf:"bytes,6,rep,name=listeners,proto3" json:"listeners,omitempty"`
+	Routes              []*NginxInventoryRoute       `protobuf:"bytes,7,rep,name=routes,proto3" json:"routes,omitempty"`
+	Certificates        []*NginxInventoryCertificate `protobuf:"bytes,8,rep,name=certificates,proto3" json:"certificates,omitempty"`
+	TlsPassthrough      bool                         `protobuf:"varint,9,opt,name=tls_passthrough,json=tlsPassthrough,proto3" json:"tls_passthrough,omitempty"`
+	Preview             string                       `protobuf:"bytes,10,opt,name=preview,proto3" json:"preview,omitempty"` // sanitized at the agent
+	HttpRedirectToHttps bool                         `protobuf:"varint,11,opt,name=http_redirect_to_https,json=httpRedirectToHttps,proto3" json:"http_redirect_to_https,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *NginxInventoryEntry) Reset() {
+	*x = NginxInventoryEntry{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NginxInventoryEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NginxInventoryEntry) ProtoMessage() {}
+
+func (x *NginxInventoryEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NginxInventoryEntry.ProtoReflect.Descriptor instead.
+func (*NginxInventoryEntry) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *NginxInventoryEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *NginxInventoryEntry) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *NginxInventoryEntry) GetNames() []string {
+	if x != nil {
+		return x.Names
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetSources() []*NginxInventorySource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetListeners() []*NginxInventoryListener {
+	if x != nil {
+		return x.Listeners
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetRoutes() []*NginxInventoryRoute {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetCertificates() []*NginxInventoryCertificate {
+	if x != nil {
+		return x.Certificates
+	}
+	return nil
+}
+
+func (x *NginxInventoryEntry) GetTlsPassthrough() bool {
+	if x != nil {
+		return x.TlsPassthrough
+	}
+	return false
+}
+
+func (x *NginxInventoryEntry) GetPreview() string {
+	if x != nil {
+		return x.Preview
+	}
+	return ""
+}
+
+func (x *NginxInventoryEntry) GetHttpRedirectToHttps() bool {
+	if x != nil {
+		return x.HttpRedirectToHttps
+	}
+	return false
+}
+
+type NginxInventorySource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	CanonicalPath string                 `protobuf:"bytes,2,opt,name=canonical_path,json=canonicalPath,proto3" json:"canonical_path,omitempty"`
+	Line          int32                  `protobuf:"varint,3,opt,name=line,proto3" json:"line,omitempty"`
+	ManagedHeader bool                   `protobuf:"varint,4,opt,name=managed_header,json=managedHeader,proto3" json:"managed_header,omitempty"`
+	EndLine       int32                  `protobuf:"varint,5,opt,name=end_line,json=endLine,proto3" json:"end_line,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NginxInventorySource) Reset() {
+	*x = NginxInventorySource{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NginxInventorySource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NginxInventorySource) ProtoMessage() {}
+
+func (x *NginxInventorySource) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NginxInventorySource.ProtoReflect.Descriptor instead.
+func (*NginxInventorySource) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NginxInventorySource) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *NginxInventorySource) GetCanonicalPath() string {
+	if x != nil {
+		return x.CanonicalPath
+	}
+	return ""
+}
+
+func (x *NginxInventorySource) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *NginxInventorySource) GetManagedHeader() bool {
+	if x != nil {
+		return x.ManagedHeader
+	}
+	return false
+}
+
+func (x *NginxInventorySource) GetEndLine() int32 {
+	if x != nil {
+		return x.EndLine
+	}
+	return 0
+}
+
+type NginxInventoryListener struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Port          uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	Transport     string                 `protobuf:"bytes,3,opt,name=transport,proto3" json:"transport,omitempty"`
+	Ssl           bool                   `protobuf:"varint,4,opt,name=ssl,proto3" json:"ssl,omitempty"`
+	Http2         bool                   `protobuf:"varint,5,opt,name=http2,proto3" json:"http2,omitempty"`
+	ProxyProtocol bool                   `protobuf:"varint,6,opt,name=proxy_protocol,json=proxyProtocol,proto3" json:"proxy_protocol,omitempty"`
+	DefaultServer bool                   `protobuf:"varint,7,opt,name=default_server,json=defaultServer,proto3" json:"default_server,omitempty"`
+	Http3         bool                   `protobuf:"varint,8,opt,name=http3,proto3" json:"http3,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NginxInventoryListener) Reset() {
+	*x = NginxInventoryListener{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NginxInventoryListener) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NginxInventoryListener) ProtoMessage() {}
+
+func (x *NginxInventoryListener) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NginxInventoryListener.ProtoReflect.Descriptor instead.
+func (*NginxInventoryListener) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *NginxInventoryListener) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *NginxInventoryListener) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *NginxInventoryListener) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+func (x *NginxInventoryListener) GetSsl() bool {
+	if x != nil {
+		return x.Ssl
+	}
+	return false
+}
+
+func (x *NginxInventoryListener) GetHttp2() bool {
+	if x != nil {
+		return x.Http2
+	}
+	return false
+}
+
+func (x *NginxInventoryListener) GetProxyProtocol() bool {
+	if x != nil {
+		return x.ProxyProtocol
+	}
+	return false
+}
+
+func (x *NginxInventoryListener) GetDefaultServer() bool {
+	if x != nil {
+		return x.DefaultServer
+	}
+	return false
+}
+
+func (x *NginxInventoryListener) GetHttp3() bool {
+	if x != nil {
+		return x.Http3
+	}
+	return false
+}
+
+type NginxInventoryRoute struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Location        string                 `protobuf:"bytes,1,opt,name=location,proto3" json:"location,omitempty"`
+	Kind            string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Target          string                 `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	UpstreamMembers []string               `protobuf:"bytes,4,rep,name=upstream_members,json=upstreamMembers,proto3" json:"upstream_members,omitempty"`
+	Source          *NginxInventorySource  `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	Sni             string                 `protobuf:"bytes,6,opt,name=sni,proto3" json:"sni,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *NginxInventoryRoute) Reset() {
+	*x = NginxInventoryRoute{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NginxInventoryRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NginxInventoryRoute) ProtoMessage() {}
+
+func (x *NginxInventoryRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NginxInventoryRoute.ProtoReflect.Descriptor instead.
+func (*NginxInventoryRoute) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *NginxInventoryRoute) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *NginxInventoryRoute) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *NginxInventoryRoute) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *NginxInventoryRoute) GetUpstreamMembers() []string {
+	if x != nil {
+		return x.UpstreamMembers
+	}
+	return nil
+}
+
+func (x *NginxInventoryRoute) GetSource() *NginxInventorySource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *NginxInventoryRoute) GetSni() string {
+	if x != nil {
+		return x.Sni
+	}
+	return ""
+}
+
+type NginxInventoryCertificate struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Path              string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Status            string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	NotAfterUnix      int64                  `protobuf:"varint,3,opt,name=not_after_unix,json=notAfterUnix,proto3" json:"not_after_unix,omitempty"`
+	DnsNames          []string               `protobuf:"bytes,4,rep,name=dns_names,json=dnsNames,proto3" json:"dns_names,omitempty"`
+	CommonName        string                 `protobuf:"bytes,5,opt,name=common_name,json=commonName,proto3" json:"common_name,omitempty"`
+	Issuer            string                 `protobuf:"bytes,6,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	FingerprintSha256 string                 `protobuf:"bytes,7,opt,name=fingerprint_sha256,json=fingerprintSha256,proto3" json:"fingerprint_sha256,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *NginxInventoryCertificate) Reset() {
+	*x = NginxInventoryCertificate{}
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NginxInventoryCertificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NginxInventoryCertificate) ProtoMessage() {}
+
+func (x *NginxInventoryCertificate) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NginxInventoryCertificate.ProtoReflect.Descriptor instead.
+func (*NginxInventoryCertificate) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *NginxInventoryCertificate) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *NginxInventoryCertificate) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *NginxInventoryCertificate) GetNotAfterUnix() int64 {
+	if x != nil {
+		return x.NotAfterUnix
+	}
+	return 0
+}
+
+func (x *NginxInventoryCertificate) GetDnsNames() []string {
+	if x != nil {
+		return x.DnsNames
+	}
+	return nil
+}
+
+func (x *NginxInventoryCertificate) GetCommonName() string {
+	if x != nil {
+		return x.CommonName
+	}
+	return ""
+}
+
+func (x *NginxInventoryCertificate) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *NginxInventoryCertificate) GetFingerprintSha256() string {
+	if x != nil {
+		return x.FingerprintSha256
+	}
+	return ""
+}
+
 type TerminalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Payload:
@@ -35,7 +647,7 @@ type TerminalRequest struct {
 
 func (x *TerminalRequest) Reset() {
 	*x = TerminalRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[0]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +659,7 @@ func (x *TerminalRequest) String() string {
 func (*TerminalRequest) ProtoMessage() {}
 
 func (x *TerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[0]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +672,7 @@ func (x *TerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalRequest.ProtoReflect.Descriptor instead.
 func (*TerminalRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{0}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TerminalRequest) GetPayload() isTerminalRequest_Payload {
@@ -131,7 +743,7 @@ type TerminalStart struct {
 
 func (x *TerminalStart) Reset() {
 	*x = TerminalStart{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[1]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -143,7 +755,7 @@ func (x *TerminalStart) String() string {
 func (*TerminalStart) ProtoMessage() {}
 
 func (x *TerminalStart) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[1]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -156,7 +768,7 @@ func (x *TerminalStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalStart.ProtoReflect.Descriptor instead.
 func (*TerminalStart) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{1}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TerminalStart) GetCols() uint32 {
@@ -190,7 +802,7 @@ type TerminalSize struct {
 
 func (x *TerminalSize) Reset() {
 	*x = TerminalSize{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[2]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -202,7 +814,7 @@ func (x *TerminalSize) String() string {
 func (*TerminalSize) ProtoMessage() {}
 
 func (x *TerminalSize) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[2]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -215,7 +827,7 @@ func (x *TerminalSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalSize.ProtoReflect.Descriptor instead.
 func (*TerminalSize) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{2}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TerminalSize) GetCols() uint32 {
@@ -245,7 +857,7 @@ type TerminalResponse struct {
 
 func (x *TerminalResponse) Reset() {
 	*x = TerminalResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[3]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -257,7 +869,7 @@ func (x *TerminalResponse) String() string {
 func (*TerminalResponse) ProtoMessage() {}
 
 func (x *TerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[3]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -270,7 +882,7 @@ func (x *TerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalResponse.ProtoReflect.Descriptor instead.
 func (*TerminalResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{3}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TerminalResponse) GetPayload() isTerminalResponse_Payload {
@@ -333,7 +945,7 @@ type FileInfo struct {
 
 func (x *FileInfo) Reset() {
 	*x = FileInfo{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[4]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -345,7 +957,7 @@ func (x *FileInfo) String() string {
 func (*FileInfo) ProtoMessage() {}
 
 func (x *FileInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[4]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -358,7 +970,7 @@ func (x *FileInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileInfo.ProtoReflect.Descriptor instead.
 func (*FileInfo) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{4}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FileInfo) GetName() string {
@@ -447,7 +1059,7 @@ type ListDirRequest struct {
 
 func (x *ListDirRequest) Reset() {
 	*x = ListDirRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[5]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +1071,7 @@ func (x *ListDirRequest) String() string {
 func (*ListDirRequest) ProtoMessage() {}
 
 func (x *ListDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[5]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +1084,7 @@ func (x *ListDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirRequest.ProtoReflect.Descriptor instead.
 func (*ListDirRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{5}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListDirRequest) GetPath() string {
@@ -492,7 +1104,7 @@ type ListDirResponse struct {
 
 func (x *ListDirResponse) Reset() {
 	*x = ListDirResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[6]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +1116,7 @@ func (x *ListDirResponse) String() string {
 func (*ListDirResponse) ProtoMessage() {}
 
 func (x *ListDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[6]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +1129,7 @@ func (x *ListDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirResponse.ProtoReflect.Descriptor instead.
 func (*ListDirResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{6}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListDirResponse) GetPath() string {
@@ -544,7 +1156,7 @@ type ReadFileRequest struct {
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[7]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -556,7 +1168,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[7]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -569,7 +1181,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{7}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReadFileRequest) GetPath() string {
@@ -596,7 +1208,7 @@ type ReadFileResponse struct {
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[8]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -608,7 +1220,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[8]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -621,7 +1233,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{8}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReadFileResponse) GetInfo() *FileInfo {
@@ -651,7 +1263,7 @@ type WriteFileRequest struct {
 
 func (x *WriteFileRequest) Reset() {
 	*x = WriteFileRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[9]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -663,7 +1275,7 @@ func (x *WriteFileRequest) String() string {
 func (*WriteFileRequest) ProtoMessage() {}
 
 func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[9]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -676,7 +1288,7 @@ func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{9}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WriteFileRequest) GetPayload() isWriteFileRequest_Payload {
@@ -731,7 +1343,7 @@ type WriteFileHeader struct {
 
 func (x *WriteFileHeader) Reset() {
 	*x = WriteFileHeader{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[10]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +1355,7 @@ func (x *WriteFileHeader) String() string {
 func (*WriteFileHeader) ProtoMessage() {}
 
 func (x *WriteFileHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[10]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +1368,7 @@ func (x *WriteFileHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileHeader.ProtoReflect.Descriptor instead.
 func (*WriteFileHeader) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{10}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WriteFileHeader) GetPath() string {
@@ -789,7 +1401,7 @@ type WriteFileResponse struct {
 
 func (x *WriteFileResponse) Reset() {
 	*x = WriteFileResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[11]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +1413,7 @@ func (x *WriteFileResponse) String() string {
 func (*WriteFileResponse) ProtoMessage() {}
 
 func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[11]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +1426,7 @@ func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{11}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WriteFileResponse) GetInfo() *FileInfo {
@@ -833,7 +1445,7 @@ type MakeDirRequest struct {
 
 func (x *MakeDirRequest) Reset() {
 	*x = MakeDirRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[12]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -845,7 +1457,7 @@ func (x *MakeDirRequest) String() string {
 func (*MakeDirRequest) ProtoMessage() {}
 
 func (x *MakeDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[12]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -858,7 +1470,7 @@ func (x *MakeDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirRequest.ProtoReflect.Descriptor instead.
 func (*MakeDirRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{12}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MakeDirRequest) GetPath() string {
@@ -876,7 +1488,7 @@ type MakeDirResponse struct {
 
 func (x *MakeDirResponse) Reset() {
 	*x = MakeDirResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[13]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +1500,7 @@ func (x *MakeDirResponse) String() string {
 func (*MakeDirResponse) ProtoMessage() {}
 
 func (x *MakeDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[13]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +1513,7 @@ func (x *MakeDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirResponse.ProtoReflect.Descriptor instead.
 func (*MakeDirResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{13}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{20}
 }
 
 type RenameRequest struct {
@@ -914,7 +1526,7 @@ type RenameRequest struct {
 
 func (x *RenameRequest) Reset() {
 	*x = RenameRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[14]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +1538,7 @@ func (x *RenameRequest) String() string {
 func (*RenameRequest) ProtoMessage() {}
 
 func (x *RenameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[14]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1551,7 @@ func (x *RenameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameRequest.ProtoReflect.Descriptor instead.
 func (*RenameRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{14}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RenameRequest) GetFrom() string {
@@ -964,7 +1576,7 @@ type RenameResponse struct {
 
 func (x *RenameResponse) Reset() {
 	*x = RenameResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[15]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -976,7 +1588,7 @@ func (x *RenameResponse) String() string {
 func (*RenameResponse) ProtoMessage() {}
 
 func (x *RenameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[15]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,7 +1601,7 @@ func (x *RenameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameResponse.ProtoReflect.Descriptor instead.
 func (*RenameResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{15}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{22}
 }
 
 type RemoveRequest struct {
@@ -1001,7 +1613,7 @@ type RemoveRequest struct {
 
 func (x *RemoveRequest) Reset() {
 	*x = RemoveRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[16]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +1625,7 @@ func (x *RemoveRequest) String() string {
 func (*RemoveRequest) ProtoMessage() {}
 
 func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[16]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +1638,7 @@ func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{16}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RemoveRequest) GetPaths() []string {
@@ -1044,7 +1656,7 @@ type RemoveResponse struct {
 
 func (x *RemoveResponse) Reset() {
 	*x = RemoveResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[17]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1056,7 +1668,7 @@ func (x *RemoveResponse) String() string {
 func (*RemoveResponse) ProtoMessage() {}
 
 func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[17]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1069,7 +1681,7 @@ func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveResponse.ProtoReflect.Descriptor instead.
 func (*RemoveResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{17}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{24}
 }
 
 type ChmodRequest struct {
@@ -1083,7 +1695,7 @@ type ChmodRequest struct {
 
 func (x *ChmodRequest) Reset() {
 	*x = ChmodRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[18]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1707,7 @@ func (x *ChmodRequest) String() string {
 func (*ChmodRequest) ProtoMessage() {}
 
 func (x *ChmodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[18]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1720,7 @@ func (x *ChmodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChmodRequest.ProtoReflect.Descriptor instead.
 func (*ChmodRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{18}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ChmodRequest) GetPath() string {
@@ -1140,7 +1752,7 @@ type ChmodResponse struct {
 
 func (x *ChmodResponse) Reset() {
 	*x = ChmodResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[19]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1152,7 +1764,7 @@ func (x *ChmodResponse) String() string {
 func (*ChmodResponse) ProtoMessage() {}
 
 func (x *ChmodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[19]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1165,7 +1777,7 @@ func (x *ChmodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChmodResponse.ProtoReflect.Descriptor instead.
 func (*ChmodResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{19}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{26}
 }
 
 type ExecRequest struct {
@@ -1181,7 +1793,7 @@ type ExecRequest struct {
 
 func (x *ExecRequest) Reset() {
 	*x = ExecRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[20]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1193,7 +1805,7 @@ func (x *ExecRequest) String() string {
 func (*ExecRequest) ProtoMessage() {}
 
 func (x *ExecRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[20]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1206,7 +1818,7 @@ func (x *ExecRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecRequest.ProtoReflect.Descriptor instead.
 func (*ExecRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{20}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ExecRequest) GetArgv() []string {
@@ -1258,7 +1870,7 @@ type ExecResponse struct {
 
 func (x *ExecResponse) Reset() {
 	*x = ExecResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[21]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1270,7 +1882,7 @@ func (x *ExecResponse) String() string {
 func (*ExecResponse) ProtoMessage() {}
 
 func (x *ExecResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[21]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1283,7 +1895,7 @@ func (x *ExecResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResponse.ProtoReflect.Descriptor instead.
 func (*ExecResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{21}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ExecResponse) GetPayload() isExecResponse_Payload {
@@ -1354,7 +1966,7 @@ type DockerRequest struct {
 
 func (x *DockerRequest) Reset() {
 	*x = DockerRequest{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[22]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1978,7 @@ func (x *DockerRequest) String() string {
 func (*DockerRequest) ProtoMessage() {}
 
 func (x *DockerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[22]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1991,7 @@ func (x *DockerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DockerRequest.ProtoReflect.Descriptor instead.
 func (*DockerRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{22}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DockerRequest) GetMethod() string {
@@ -1421,7 +2033,7 @@ type DockerResponse struct {
 
 func (x *DockerResponse) Reset() {
 	*x = DockerResponse{}
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[23]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1433,7 +2045,7 @@ func (x *DockerResponse) String() string {
 func (*DockerResponse) ProtoMessage() {}
 
 func (x *DockerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_control_proto_msgTypes[23]
+	mi := &file_opshub_agent_v1_control_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1446,7 +2058,7 @@ func (x *DockerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DockerResponse.ProtoReflect.Descriptor instead.
 func (*DockerResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{23}
+	return file_opshub_agent_v1_control_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DockerResponse) GetStatus() int32 {
@@ -1474,7 +2086,61 @@ var File_opshub_agent_v1_control_proto protoreflect.FileDescriptor
 
 const file_opshub_agent_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"\x1dopshub/agent/v1/control.proto\x12\x0fopshub.agent.v1\"\xa5\x01\n" +
+	"\x1dopshub/agent/v1/control.proto\x12\x0fopshub.agent.v1\"\x85\x01\n" +
+	"\x19DiscoverNginxSitesRequest\x12\x1b\n" +
+	"\tnginx_bin\x18\x01 \x01(\tR\bnginxBin\x12$\n" +
+	"\x0enginx_conf_dir\x18\x02 \x01(\tR\fnginxConfDir\x12%\n" +
+	"\x0edocker_managed\x18\x03 \x01(\bR\rdockerManaged\"\xd5\x01\n" +
+	"\x1aDiscoverNginxSitesResponse\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12%\n" +
+	"\x0ediscovery_mode\x18\x02 \x01(\tR\rdiscoveryMode\x12>\n" +
+	"\aentries\x18\x03 \x03(\v2$.opshub.agent.v1.NginxInventoryEntryR\aentries\x12\x1c\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\x12\x1a\n" +
+	"\bwarnings\x18\x05 \x03(\tR\bwarnings\"\xfb\x03\n" +
+	"\x13NginxInventoryEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x14\n" +
+	"\x05names\x18\x03 \x03(\tR\x05names\x12\x14\n" +
+	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x12?\n" +
+	"\asources\x18\x05 \x03(\v2%.opshub.agent.v1.NginxInventorySourceR\asources\x12E\n" +
+	"\tlisteners\x18\x06 \x03(\v2'.opshub.agent.v1.NginxInventoryListenerR\tlisteners\x12<\n" +
+	"\x06routes\x18\a \x03(\v2$.opshub.agent.v1.NginxInventoryRouteR\x06routes\x12N\n" +
+	"\fcertificates\x18\b \x03(\v2*.opshub.agent.v1.NginxInventoryCertificateR\fcertificates\x12'\n" +
+	"\x0ftls_passthrough\x18\t \x01(\bR\x0etlsPassthrough\x12\x18\n" +
+	"\apreview\x18\n" +
+	" \x01(\tR\apreview\x123\n" +
+	"\x16http_redirect_to_https\x18\v \x01(\bR\x13httpRedirectToHttps\"\xa7\x01\n" +
+	"\x14NginxInventorySource\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12%\n" +
+	"\x0ecanonical_path\x18\x02 \x01(\tR\rcanonicalPath\x12\x12\n" +
+	"\x04line\x18\x03 \x01(\x05R\x04line\x12%\n" +
+	"\x0emanaged_header\x18\x04 \x01(\bR\rmanagedHeader\x12\x19\n" +
+	"\bend_line\x18\x05 \x01(\x05R\aendLine\"\xf0\x01\n" +
+	"\x16NginxInventoryListener\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\x12\x1c\n" +
+	"\ttransport\x18\x03 \x01(\tR\ttransport\x12\x10\n" +
+	"\x03ssl\x18\x04 \x01(\bR\x03ssl\x12\x14\n" +
+	"\x05http2\x18\x05 \x01(\bR\x05http2\x12%\n" +
+	"\x0eproxy_protocol\x18\x06 \x01(\bR\rproxyProtocol\x12%\n" +
+	"\x0edefault_server\x18\a \x01(\bR\rdefaultServer\x12\x14\n" +
+	"\x05http3\x18\b \x01(\bR\x05http3\"\xd9\x01\n" +
+	"\x13NginxInventoryRoute\x12\x1a\n" +
+	"\blocation\x18\x01 \x01(\tR\blocation\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12)\n" +
+	"\x10upstream_members\x18\x04 \x03(\tR\x0fupstreamMembers\x12=\n" +
+	"\x06source\x18\x05 \x01(\v2%.opshub.agent.v1.NginxInventorySourceR\x06source\x12\x10\n" +
+	"\x03sni\x18\x06 \x01(\tR\x03sni\"\xf2\x01\n" +
+	"\x19NginxInventoryCertificate\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12$\n" +
+	"\x0enot_after_unix\x18\x03 \x01(\x03R\fnotAfterUnix\x12\x1b\n" +
+	"\tdns_names\x18\x04 \x03(\tR\bdnsNames\x12\x1f\n" +
+	"\vcommon_name\x18\x05 \x01(\tR\n" +
+	"commonName\x12\x16\n" +
+	"\x06issuer\x18\x06 \x01(\tR\x06issuer\x12-\n" +
+	"\x12fingerprint_sha256\x18\a \x01(\tR\x11fingerprintSha256\"\xa5\x01\n" +
 	"\x0fTerminalRequest\x126\n" +
 	"\x05start\x18\x01 \x01(\v2\x1e.opshub.agent.v1.TerminalStartH\x00R\x05start\x12\x16\n" +
 	"\x05input\x18\x02 \x01(\fH\x00R\x05input\x127\n" +
@@ -1562,7 +2228,7 @@ const file_opshub_agent_v1_control_proto_rawDesc = "" +
 	"\x0eDockerResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\x05R\x06status\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x12\n" +
-	"\x04data\x18\x03 \x01(\fR\x04data2\xa1\x06\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data2\x90\a\n" +
 	"\x13AgentControlService\x12S\n" +
 	"\bTerminal\x12 .opshub.agent.v1.TerminalRequest\x1a!.opshub.agent.v1.TerminalResponse(\x010\x01\x12L\n" +
 	"\aListDir\x12\x1f.opshub.agent.v1.ListDirRequest\x1a .opshub.agent.v1.ListDirResponse\x12Q\n" +
@@ -1573,7 +2239,8 @@ const file_opshub_agent_v1_control_proto_rawDesc = "" +
 	"\x06Remove\x12\x1e.opshub.agent.v1.RemoveRequest\x1a\x1f.opshub.agent.v1.RemoveResponse\x12F\n" +
 	"\x05Chmod\x12\x1d.opshub.agent.v1.ChmodRequest\x1a\x1e.opshub.agent.v1.ChmodResponse\x12E\n" +
 	"\x04Exec\x12\x1c.opshub.agent.v1.ExecRequest\x1a\x1d.opshub.agent.v1.ExecResponse0\x01\x12K\n" +
-	"\x06Docker\x12\x1e.opshub.agent.v1.DockerRequest\x1a\x1f.opshub.agent.v1.DockerResponse0\x01B$Z\"opshub/gen/opshub/agent/v1;agentv1b\x06proto3"
+	"\x06Docker\x12\x1e.opshub.agent.v1.DockerRequest\x1a\x1f.opshub.agent.v1.DockerResponse0\x01\x12m\n" +
+	"\x12DiscoverNginxSites\x12*.opshub.agent.v1.DiscoverNginxSitesRequest\x1a+.opshub.agent.v1.DiscoverNginxSitesResponseB$Z\"opshub/gen/opshub/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_opshub_agent_v1_control_proto_rawDescOnce sync.Once
@@ -1587,65 +2254,80 @@ func file_opshub_agent_v1_control_proto_rawDescGZIP() []byte {
 	return file_opshub_agent_v1_control_proto_rawDescData
 }
 
-var file_opshub_agent_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_opshub_agent_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_opshub_agent_v1_control_proto_goTypes = []any{
-	(*TerminalRequest)(nil),   // 0: opshub.agent.v1.TerminalRequest
-	(*TerminalStart)(nil),     // 1: opshub.agent.v1.TerminalStart
-	(*TerminalSize)(nil),      // 2: opshub.agent.v1.TerminalSize
-	(*TerminalResponse)(nil),  // 3: opshub.agent.v1.TerminalResponse
-	(*FileInfo)(nil),          // 4: opshub.agent.v1.FileInfo
-	(*ListDirRequest)(nil),    // 5: opshub.agent.v1.ListDirRequest
-	(*ListDirResponse)(nil),   // 6: opshub.agent.v1.ListDirResponse
-	(*ReadFileRequest)(nil),   // 7: opshub.agent.v1.ReadFileRequest
-	(*ReadFileResponse)(nil),  // 8: opshub.agent.v1.ReadFileResponse
-	(*WriteFileRequest)(nil),  // 9: opshub.agent.v1.WriteFileRequest
-	(*WriteFileHeader)(nil),   // 10: opshub.agent.v1.WriteFileHeader
-	(*WriteFileResponse)(nil), // 11: opshub.agent.v1.WriteFileResponse
-	(*MakeDirRequest)(nil),    // 12: opshub.agent.v1.MakeDirRequest
-	(*MakeDirResponse)(nil),   // 13: opshub.agent.v1.MakeDirResponse
-	(*RenameRequest)(nil),     // 14: opshub.agent.v1.RenameRequest
-	(*RenameResponse)(nil),    // 15: opshub.agent.v1.RenameResponse
-	(*RemoveRequest)(nil),     // 16: opshub.agent.v1.RemoveRequest
-	(*RemoveResponse)(nil),    // 17: opshub.agent.v1.RemoveResponse
-	(*ChmodRequest)(nil),      // 18: opshub.agent.v1.ChmodRequest
-	(*ChmodResponse)(nil),     // 19: opshub.agent.v1.ChmodResponse
-	(*ExecRequest)(nil),       // 20: opshub.agent.v1.ExecRequest
-	(*ExecResponse)(nil),      // 21: opshub.agent.v1.ExecResponse
-	(*DockerRequest)(nil),     // 22: opshub.agent.v1.DockerRequest
-	(*DockerResponse)(nil),    // 23: opshub.agent.v1.DockerResponse
+	(*DiscoverNginxSitesRequest)(nil),  // 0: opshub.agent.v1.DiscoverNginxSitesRequest
+	(*DiscoverNginxSitesResponse)(nil), // 1: opshub.agent.v1.DiscoverNginxSitesResponse
+	(*NginxInventoryEntry)(nil),        // 2: opshub.agent.v1.NginxInventoryEntry
+	(*NginxInventorySource)(nil),       // 3: opshub.agent.v1.NginxInventorySource
+	(*NginxInventoryListener)(nil),     // 4: opshub.agent.v1.NginxInventoryListener
+	(*NginxInventoryRoute)(nil),        // 5: opshub.agent.v1.NginxInventoryRoute
+	(*NginxInventoryCertificate)(nil),  // 6: opshub.agent.v1.NginxInventoryCertificate
+	(*TerminalRequest)(nil),            // 7: opshub.agent.v1.TerminalRequest
+	(*TerminalStart)(nil),              // 8: opshub.agent.v1.TerminalStart
+	(*TerminalSize)(nil),               // 9: opshub.agent.v1.TerminalSize
+	(*TerminalResponse)(nil),           // 10: opshub.agent.v1.TerminalResponse
+	(*FileInfo)(nil),                   // 11: opshub.agent.v1.FileInfo
+	(*ListDirRequest)(nil),             // 12: opshub.agent.v1.ListDirRequest
+	(*ListDirResponse)(nil),            // 13: opshub.agent.v1.ListDirResponse
+	(*ReadFileRequest)(nil),            // 14: opshub.agent.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),           // 15: opshub.agent.v1.ReadFileResponse
+	(*WriteFileRequest)(nil),           // 16: opshub.agent.v1.WriteFileRequest
+	(*WriteFileHeader)(nil),            // 17: opshub.agent.v1.WriteFileHeader
+	(*WriteFileResponse)(nil),          // 18: opshub.agent.v1.WriteFileResponse
+	(*MakeDirRequest)(nil),             // 19: opshub.agent.v1.MakeDirRequest
+	(*MakeDirResponse)(nil),            // 20: opshub.agent.v1.MakeDirResponse
+	(*RenameRequest)(nil),              // 21: opshub.agent.v1.RenameRequest
+	(*RenameResponse)(nil),             // 22: opshub.agent.v1.RenameResponse
+	(*RemoveRequest)(nil),              // 23: opshub.agent.v1.RemoveRequest
+	(*RemoveResponse)(nil),             // 24: opshub.agent.v1.RemoveResponse
+	(*ChmodRequest)(nil),               // 25: opshub.agent.v1.ChmodRequest
+	(*ChmodResponse)(nil),              // 26: opshub.agent.v1.ChmodResponse
+	(*ExecRequest)(nil),                // 27: opshub.agent.v1.ExecRequest
+	(*ExecResponse)(nil),               // 28: opshub.agent.v1.ExecResponse
+	(*DockerRequest)(nil),              // 29: opshub.agent.v1.DockerRequest
+	(*DockerResponse)(nil),             // 30: opshub.agent.v1.DockerResponse
 }
 var file_opshub_agent_v1_control_proto_depIdxs = []int32{
-	1,  // 0: opshub.agent.v1.TerminalRequest.start:type_name -> opshub.agent.v1.TerminalStart
-	2,  // 1: opshub.agent.v1.TerminalRequest.resize:type_name -> opshub.agent.v1.TerminalSize
-	4,  // 2: opshub.agent.v1.ListDirResponse.entries:type_name -> opshub.agent.v1.FileInfo
-	4,  // 3: opshub.agent.v1.ReadFileResponse.info:type_name -> opshub.agent.v1.FileInfo
-	10, // 4: opshub.agent.v1.WriteFileRequest.header:type_name -> opshub.agent.v1.WriteFileHeader
-	4,  // 5: opshub.agent.v1.WriteFileResponse.info:type_name -> opshub.agent.v1.FileInfo
-	0,  // 6: opshub.agent.v1.AgentControlService.Terminal:input_type -> opshub.agent.v1.TerminalRequest
-	5,  // 7: opshub.agent.v1.AgentControlService.ListDir:input_type -> opshub.agent.v1.ListDirRequest
-	7,  // 8: opshub.agent.v1.AgentControlService.ReadFile:input_type -> opshub.agent.v1.ReadFileRequest
-	9,  // 9: opshub.agent.v1.AgentControlService.WriteFile:input_type -> opshub.agent.v1.WriteFileRequest
-	12, // 10: opshub.agent.v1.AgentControlService.MakeDir:input_type -> opshub.agent.v1.MakeDirRequest
-	14, // 11: opshub.agent.v1.AgentControlService.Rename:input_type -> opshub.agent.v1.RenameRequest
-	16, // 12: opshub.agent.v1.AgentControlService.Remove:input_type -> opshub.agent.v1.RemoveRequest
-	18, // 13: opshub.agent.v1.AgentControlService.Chmod:input_type -> opshub.agent.v1.ChmodRequest
-	20, // 14: opshub.agent.v1.AgentControlService.Exec:input_type -> opshub.agent.v1.ExecRequest
-	22, // 15: opshub.agent.v1.AgentControlService.Docker:input_type -> opshub.agent.v1.DockerRequest
-	3,  // 16: opshub.agent.v1.AgentControlService.Terminal:output_type -> opshub.agent.v1.TerminalResponse
-	6,  // 17: opshub.agent.v1.AgentControlService.ListDir:output_type -> opshub.agent.v1.ListDirResponse
-	8,  // 18: opshub.agent.v1.AgentControlService.ReadFile:output_type -> opshub.agent.v1.ReadFileResponse
-	11, // 19: opshub.agent.v1.AgentControlService.WriteFile:output_type -> opshub.agent.v1.WriteFileResponse
-	13, // 20: opshub.agent.v1.AgentControlService.MakeDir:output_type -> opshub.agent.v1.MakeDirResponse
-	15, // 21: opshub.agent.v1.AgentControlService.Rename:output_type -> opshub.agent.v1.RenameResponse
-	17, // 22: opshub.agent.v1.AgentControlService.Remove:output_type -> opshub.agent.v1.RemoveResponse
-	19, // 23: opshub.agent.v1.AgentControlService.Chmod:output_type -> opshub.agent.v1.ChmodResponse
-	21, // 24: opshub.agent.v1.AgentControlService.Exec:output_type -> opshub.agent.v1.ExecResponse
-	23, // 25: opshub.agent.v1.AgentControlService.Docker:output_type -> opshub.agent.v1.DockerResponse
-	16, // [16:26] is the sub-list for method output_type
-	6,  // [6:16] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	2,  // 0: opshub.agent.v1.DiscoverNginxSitesResponse.entries:type_name -> opshub.agent.v1.NginxInventoryEntry
+	3,  // 1: opshub.agent.v1.NginxInventoryEntry.sources:type_name -> opshub.agent.v1.NginxInventorySource
+	4,  // 2: opshub.agent.v1.NginxInventoryEntry.listeners:type_name -> opshub.agent.v1.NginxInventoryListener
+	5,  // 3: opshub.agent.v1.NginxInventoryEntry.routes:type_name -> opshub.agent.v1.NginxInventoryRoute
+	6,  // 4: opshub.agent.v1.NginxInventoryEntry.certificates:type_name -> opshub.agent.v1.NginxInventoryCertificate
+	3,  // 5: opshub.agent.v1.NginxInventoryRoute.source:type_name -> opshub.agent.v1.NginxInventorySource
+	8,  // 6: opshub.agent.v1.TerminalRequest.start:type_name -> opshub.agent.v1.TerminalStart
+	9,  // 7: opshub.agent.v1.TerminalRequest.resize:type_name -> opshub.agent.v1.TerminalSize
+	11, // 8: opshub.agent.v1.ListDirResponse.entries:type_name -> opshub.agent.v1.FileInfo
+	11, // 9: opshub.agent.v1.ReadFileResponse.info:type_name -> opshub.agent.v1.FileInfo
+	17, // 10: opshub.agent.v1.WriteFileRequest.header:type_name -> opshub.agent.v1.WriteFileHeader
+	11, // 11: opshub.agent.v1.WriteFileResponse.info:type_name -> opshub.agent.v1.FileInfo
+	7,  // 12: opshub.agent.v1.AgentControlService.Terminal:input_type -> opshub.agent.v1.TerminalRequest
+	12, // 13: opshub.agent.v1.AgentControlService.ListDir:input_type -> opshub.agent.v1.ListDirRequest
+	14, // 14: opshub.agent.v1.AgentControlService.ReadFile:input_type -> opshub.agent.v1.ReadFileRequest
+	16, // 15: opshub.agent.v1.AgentControlService.WriteFile:input_type -> opshub.agent.v1.WriteFileRequest
+	19, // 16: opshub.agent.v1.AgentControlService.MakeDir:input_type -> opshub.agent.v1.MakeDirRequest
+	21, // 17: opshub.agent.v1.AgentControlService.Rename:input_type -> opshub.agent.v1.RenameRequest
+	23, // 18: opshub.agent.v1.AgentControlService.Remove:input_type -> opshub.agent.v1.RemoveRequest
+	25, // 19: opshub.agent.v1.AgentControlService.Chmod:input_type -> opshub.agent.v1.ChmodRequest
+	27, // 20: opshub.agent.v1.AgentControlService.Exec:input_type -> opshub.agent.v1.ExecRequest
+	29, // 21: opshub.agent.v1.AgentControlService.Docker:input_type -> opshub.agent.v1.DockerRequest
+	0,  // 22: opshub.agent.v1.AgentControlService.DiscoverNginxSites:input_type -> opshub.agent.v1.DiscoverNginxSitesRequest
+	10, // 23: opshub.agent.v1.AgentControlService.Terminal:output_type -> opshub.agent.v1.TerminalResponse
+	13, // 24: opshub.agent.v1.AgentControlService.ListDir:output_type -> opshub.agent.v1.ListDirResponse
+	15, // 25: opshub.agent.v1.AgentControlService.ReadFile:output_type -> opshub.agent.v1.ReadFileResponse
+	18, // 26: opshub.agent.v1.AgentControlService.WriteFile:output_type -> opshub.agent.v1.WriteFileResponse
+	20, // 27: opshub.agent.v1.AgentControlService.MakeDir:output_type -> opshub.agent.v1.MakeDirResponse
+	22, // 28: opshub.agent.v1.AgentControlService.Rename:output_type -> opshub.agent.v1.RenameResponse
+	24, // 29: opshub.agent.v1.AgentControlService.Remove:output_type -> opshub.agent.v1.RemoveResponse
+	26, // 30: opshub.agent.v1.AgentControlService.Chmod:output_type -> opshub.agent.v1.ChmodResponse
+	28, // 31: opshub.agent.v1.AgentControlService.Exec:output_type -> opshub.agent.v1.ExecResponse
+	30, // 32: opshub.agent.v1.AgentControlService.Docker:output_type -> opshub.agent.v1.DockerResponse
+	1,  // 33: opshub.agent.v1.AgentControlService.DiscoverNginxSites:output_type -> opshub.agent.v1.DiscoverNginxSitesResponse
+	23, // [23:34] is the sub-list for method output_type
+	12, // [12:23] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_opshub_agent_v1_control_proto_init() }
@@ -1653,20 +2335,20 @@ func file_opshub_agent_v1_control_proto_init() {
 	if File_opshub_agent_v1_control_proto != nil {
 		return
 	}
-	file_opshub_agent_v1_control_proto_msgTypes[0].OneofWrappers = []any{
+	file_opshub_agent_v1_control_proto_msgTypes[7].OneofWrappers = []any{
 		(*TerminalRequest_Start)(nil),
 		(*TerminalRequest_Input)(nil),
 		(*TerminalRequest_Resize)(nil),
 	}
-	file_opshub_agent_v1_control_proto_msgTypes[3].OneofWrappers = []any{
+	file_opshub_agent_v1_control_proto_msgTypes[10].OneofWrappers = []any{
 		(*TerminalResponse_Output)(nil),
 		(*TerminalResponse_ExitCode)(nil),
 	}
-	file_opshub_agent_v1_control_proto_msgTypes[9].OneofWrappers = []any{
+	file_opshub_agent_v1_control_proto_msgTypes[16].OneofWrappers = []any{
 		(*WriteFileRequest_Header)(nil),
 		(*WriteFileRequest_Data)(nil),
 	}
-	file_opshub_agent_v1_control_proto_msgTypes[21].OneofWrappers = []any{
+	file_opshub_agent_v1_control_proto_msgTypes[28].OneofWrappers = []any{
 		(*ExecResponse_Stdout)(nil),
 		(*ExecResponse_Stderr)(nil),
 		(*ExecResponse_ExitCode)(nil),
@@ -1677,7 +2359,7 @@ func file_opshub_agent_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_opshub_agent_v1_control_proto_rawDesc), len(file_opshub_agent_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

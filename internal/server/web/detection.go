@@ -49,7 +49,7 @@ type Detection struct {
 	ExternalContainersStatus string                 `json:"external_containers_status"`
 }
 
-var nginxBinaries = []string{"/usr/sbin/nginx", "/usr/local/sbin/nginx", "/usr/bin/nginx", "/usr/local/nginx/sbin/nginx", "/usr/local/openresty/nginx/sbin/nginx", "/www/server/nginx/sbin/nginx", "/opt/nginx/sbin/nginx"}
+var nginxBinaries = sitedomain.NativeNginxBinaries()
 var versionRe = regexp.MustCompile(`(?i)(nginx|openresty|tengine)/(\d+\.\d+\.\d+(?:\.\d+)?)`)
 
 func nginxVersion(out string) string {

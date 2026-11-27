@@ -112,6 +112,18 @@ func (a *API) listServersWave1(w http.ResponseWriter, r *http.Request) {
 	h.ListServers(w, r)
 }
 
+func (a *API) getServerWave1(w http.ResponseWriter, r *http.Request) {
+	if !a.authorizeRequest(w, r, "hosts", "read") {
+		return
+	}
+	h := a.ensureNodeHandler()
+	if h == nil {
+		writeErr(w, http.StatusInternalServerError, "node service unavailable")
+		return
+	}
+	h.GetServer(w, r)
+}
+
 func (a *API) updateServerWave1(w http.ResponseWriter, r *http.Request) {
 	if !a.authorizeRequest(w, r, "hosts", "write") {
 		return

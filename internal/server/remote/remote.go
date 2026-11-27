@@ -40,12 +40,21 @@ func ReadFile(ctx context.Context, c agentv1.AgentControlServiceClient, p string
 
 // WriteFile writes (overwriting) a file atomically. mode applies to new files.
 func WriteFile(ctx context.Context, c agentv1.AgentControlServiceClient, p string, data []byte, mode uint32) error {
+	return writeFile(ctx, c, p, data, mode, true)
+}
+
+// WriteNewFile creates a file without replacing a concurrent writer's path.
+func WriteNewFile(ctx context.Context, c agentv1.AgentControlServiceClient, p string, data []byte, mode uint32) error {
+	return writeFile(ctx, c, p, data, mode, false)
+}
+
+func writeFile(ctx context.Context, c agentv1.AgentControlServiceClient, p string, data []byte, mode uint32, overwrite bool) error {
 	s, err := c.WriteFile(ctx)
 	if err != nil {
 		return err
 	}
 	if err := s.Send(&agentv1.WriteFileRequest{Payload: &agentv1.WriteFileRequest_Header{
-		Header: &agentv1.WriteFileHeader{Path: p, Mode: mode, Overwrite: true},
+		Header: &agentv1.WriteFileHeader{Path: p, Mode: mode, Overwrite: overwrite},
 	}}); err != nil {
 		return err
 	}

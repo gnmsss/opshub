@@ -1,6 +1,6 @@
 import { useHostScope } from '../contexts/HostScopeContext'
 import { useRequestScope } from '../hooks/useRequestScope'
-import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { resolveServerDisplayIPs, serverAddressText } from '../utils/serverIp'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
@@ -49,9 +49,9 @@ function randomSecret(n = 20) {
   return Array.from(bytes, (b) => chars[b % chars.length]).join('')
 }
 
-function serverHost(s: Server) {
-  const host = resolveServerDisplayIPs(s).primary || s.host.hostname
-  return host.includes(':') ? `[${host}]` : host
+function addressURL(ip: string | null, port: unknown) {
+  if (!ip || !/^[1-9]\d{0,4}$/.test(String(port)) || Number(port) > 65535) return null
+  return `http://${ip.includes(':') ? `[${ip}]` : ip}:${port}`
 }
 
 function DeployModal({
@@ -96,11 +96,21 @@ function DeployModal({
               <Flex vertical gap={4}>
                 <Typography.Text strong>访问地址</Typography.Text>
                 {ok.map((s) => {
-                  const url = `http://${serverHost(s)}:${params[app.web_port!]}`
+                  const { publicIP, privateIP } = resolveServerDisplayIPs(s)
+                  const addresses = [
+                    { label: '公网 IP', url: addressURL(publicIP, params[app.web_port!]) },
+                    { label: '内网 IP', url: addressURL(privateIP, params[app.web_port!]) },
+                  ]
                   return (
-                    <Typography.Link key={s.id} href={url} target="_blank">
-                      <LinkOutlined /> {s.name}：{url}
-                    </Typography.Link>
+                    <Flex key={s.id} wrap gap={10}>
+                      <Typography.Text strong>{s.name}</Typography.Text>
+                      {addresses.map(({ label, url }) => (
+                        <Space key={label} size={4}>
+                          <Typography.Text type="secondary">{label}</Typography.Text>
+                          {url ? <Typography.Link href={url} target="_blank" rel="noopener noreferrer"><LinkOutlined /> {url}</Typography.Link> : <Typography.Text>-</Typography.Text>}
+                        </Space>
+                      ))}
+                    </Flex>
                   )
                 })}
               </Flex>
@@ -142,7 +152,8 @@ function DeployModal({
           rules={[{ required: true, message: '请选择至少一台服务器' }]}
           extra="支持多选，同时部署到多台服务器"
         >
-          <Select mode="multiple" options={servers.map((s) => ({ value: s.id, label: s.name }))} placeholder="选择服务器" />
+          <Select mode="multiple" showSearch={{ optionFilterProp: 'label' }}
+            options={servers.map(s => ({ value: s.id, label: `${s.name} · ${serverAddressText(s)}` }))} placeholder="选择服务器" />
         </Form.Item>
         {app.params.map((p) => (
           <Form.Item

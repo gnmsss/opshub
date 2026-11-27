@@ -3,7 +3,7 @@ import test from 'node:test'
 import { registerHooks, stripTypeScriptTypes } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { createHarness } from './hostScopeHarness.mjs'
-import { parseDisplayIP, resolveServerDisplayIPs } from '../src/serverIp.mjs'
+import { parseDisplayIP, publicAddressHint, resolveServerDisplayIPs, serverAddressText } from '../src/serverIp.mjs'
 
 registerHooks({resolve(specifier,context,next){
   if(specifier.startsWith('.') && context.parentURL){const url=new URL(specifier+'.ts',context.parentURL);if(existsSync(url))return next(url.href,context)}
@@ -122,7 +122,7 @@ test('P1-6: app deployment is disabled for offline B even with online A in inven
 test('P1-7: CommandPalette resolves a host by VPC IP',async t=>{
   const c=harness(t),navigation=[],cmod=await c.compile('../src/components/common/CommandPalette.tsx',{
     'react-router':{useNavigate:()=>path=>navigation.push(path)},'../../contexts/HostScopeContext':{useHostScope:()=>({servers,setScopeServerId:id=>navigation.push(id)})},
-    '../../contexts/CapabilitiesContext':caps({}),'../../utils/serverIp':{resolveServerDisplayIPs},'../../api':{webApi:{sites:async()=>[]},dockerApi:{overview:async()=>({containers:[]})}},
+    '../../contexts/CapabilitiesContext':caps({}),'../../utils/serverIp':{resolveServerDisplayIPs,serverAddressText},'../../api':{webApi:{sites:async()=>[]},dockerApi:{overview:async()=>({containers:[]})}},
   })
   c.render(cmod.default,{open:true,onClose(){}});await c.flush()
   c.all().find(n=>n.type===c.ui.Input).props.onChange({target:{value:'172.24.46.14'}});c.render()
@@ -151,15 +151,16 @@ test('P2-4: every scoped dialog releases closed handles, destroys live ones, and
 })
 
 test('P2-5: compressed non-GUA IPv6 is never promoted as public provenance',()=>{
-  for(const ip of ['20::1','2::1','3fff::1','2000::1'])assert.equal(parseDisplayIP(ip).public,/^[23][0-9a-f]{3}:/.test(ip))
-  assert.equal(resolveServerDisplayIPs({remote_addr:'20::1',host:{ip_addrs:['172.24.46.14']}}).primary,'172.24.46.14')
+  for(const ip of ['20::1','2::1','3fff::1','2001:db8::1'])assert.equal(parseDisplayIP(ip).public,false)
+  assert.equal(parseDisplayIP('2606:4700::1111').public,true)
+  assert.equal(resolveServerDisplayIPs({remote_addr:'20::1',host:{ip_addrs:['172.24.46.14']}}).privateIP,'172.24.46.14')
 })
 
 test('P2-5: host counts follow all/A/B and pending metadata validation cannot post to A after switching B',async t=>{
   let scope='all';const inventory=[servers[0],{...servers[1],online:false}],requests=fetchMock(t,r=>[])
   const h=harness(t),m=await h.compile('../src/pages/Servers.tsx',{
     'react-router':router,'../contexts/HostScopeContext':{useHostScope:()=>({scopeServerId:scope,refreshServers:async()=>{}})},
-    '../contexts/CapabilitiesContext':caps({}),'../utils/serverIp':{resolveServerDisplayIPs},'../metricValidity.mjs':{readAgentMetricServers:async()=>inventory},
+    '../contexts/CapabilitiesContext':caps({}),'../utils/serverIp':{resolveServerDisplayIPs,publicAddressHint},'../metricValidity.mjs':{readAgentMetricServers:async()=>inventory},
     '../api':{api},'../services/wave1Api':{wave1Api},
   })
   h.render(m.default);await h.flush()

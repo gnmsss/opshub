@@ -22,14 +22,14 @@ import (
 
 type certificateAgent struct {
 	agentv1.AgentControlServiceClient
-	files                      map[string]string
-	attrs                      map[string]certFixtureAttrs
-	calls                      []string
-	fail, conf, certRoot       string
-	generation                 []string
-	removed                    []string
-	newWrites, checks, reloads int
-	t                          *testing.T
+	files                       map[string]string
+	attrs                       map[string]certFixtureAttrs
+	calls                       []string
+	fail, conf, certRoot, prior string
+	generation                  []string
+	removed                     []string
+	newWrites, checks, reloads  int
+	t                           *testing.T
 }
 
 type certFixtureAttrs struct {
@@ -173,7 +173,7 @@ func (w *certWrite) CloseAndRecv() (*agentv1.WriteFileResponse, error) {
 			return nil, context.DeadlineExceeded
 		}
 	}
-	if h.Path == f.conf && strings.Contains(value, "# Managed by OpsHub") {
+	if h.Path == f.conf && value != f.prior && strings.Contains(value, "# Managed by OpsHub") {
 		f.newWrites++
 		f.files[h.Path] = value
 		if f.fail == "config-lost" {
@@ -257,11 +257,11 @@ func TestManagedSiteTLSGenerationRetainsPriorPair(t *testing.T) {
 			conf := env.ConfPath(host)
 			oldCert := path.Join(env.CertDir(host), "fullchain.pem")
 			oldKey := path.Join(env.CertDir(host), "privkey.pem")
-			prior := "prior known config includes " + oldCert
+			prior := managedSiteConfig("# prior known config includes " + oldCert)
 			leaf, key := selfSigned(t, []string{host}, time.Now().Add(time.Hour))
 			s := &store.Site{Domains: []string{host}, Type: "proxy", Config: store.SiteConfig{Upstream: "http://127.0.0.1:3000"}, CertPEM: leaf, KeyPEM: key}
 			files := map[string]string{conf: prior, oldCert: "old cert fixture", oldKey: "old key fixture"}
-			f := &certificateAgent{t: t, files: files, fail: tc.name, conf: conf, certRoot: env.CertRoot}
+			f := &certificateAgent{t: t, files: files, fail: tc.name, conf: conf, certRoot: env.CertRoot, prior: prior}
 			m := &Manager{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 			calls, saves := 0, 0
 			observed, _, err := completeCertificateApply(t.Context(), func() error { return m.applyLocked(t.Context(), env, f, s, "") }, func() error { saves++; return nil }, func(context.Context) TLSObservation {
@@ -315,7 +315,8 @@ func TestManagedSiteTLSRenameChecksPriorAndRejectsInvalidPair(t *testing.T) {
 	s := &store.Site{Domains: []string{"new.example"}, Type: "proxy", Config: store.SiteConfig{Upstream: "http://127.0.0.1:3000"}, CertPEM: leaf, KeyPEM: different}
 	newConf, oldConf := env.ConfPath("new.example"), env.ConfPath("old.example")
 	secure := certFixtureAttrs{0600, "fixture-user", "fixture-group"}
-	f := &certificateAgent{t: t, conf: newConf, certRoot: env.CertRoot, files: map[string]string{oldConf: "old fixture config"},
+	prior := managedSiteConfig("# old fixture config\n")
+	f := &certificateAgent{t: t, conf: newConf, certRoot: env.CertRoot, files: map[string]string{oldConf: prior},
 		attrs: map[string]certFixtureAttrs{oldConf: secure}}
 	m := &Manager{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	if err := m.applyLocked(t.Context(), env, f, s, "old.example"); !errors.Is(err, errSitePair) || len(f.calls) != 0 {
@@ -329,7 +330,7 @@ func TestManagedSiteTLSRenameChecksPriorAndRejectsInvalidPair(t *testing.T) {
 	f.fail = "test-rejected"
 	var rejected *NginxError
 	if err := m.applyLocked(t.Context(), env, f, s, "old.example"); !errors.As(err, &rejected) || !rejected.DiskRestored ||
-		f.files[oldConf] != "old fixture config" || f.attrs[oldConf] != secure || f.files[newConf] != "" || len(f.removed) != 1 || f.reloads != 0 {
+		f.files[oldConf] != prior || f.attrs[oldConf] != secure || f.files[newConf] != "" || len(f.removed) != 1 || f.reloads != 0 {
 		t.Fatal("rename did not restore old config or safe absence")
 	}
 	f.fail = "rename-lost"
@@ -340,7 +341,7 @@ func TestManagedSiteTLSRenameChecksPriorAndRejectsInvalidPair(t *testing.T) {
 	havePrivateParked := false
 	for p, contents := range f.files {
 		if strings.HasPrefix(path.Base(p), ".opshub-site-prior-") &&
-			contents == "old fixture config" && f.attrs[p] == secure {
+			contents == prior && f.attrs[p] == secure {
 			havePrivateParked = true
 		}
 	}

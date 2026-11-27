@@ -4,9 +4,11 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"opshub/internal/modules/node/domain"
+	"opshub/internal/platform/clientip"
 )
 
 // Service orchestrates host group CRUD, server metadata updates, and filtered listing.
@@ -180,6 +182,7 @@ func (s *Service) ListServers(ctx context.Context, filter domain.ServerFilter) (
 			view.AgentControlTunnelAttached = &attached
 		}
 
+		applyLegacyPeerAddress(&view)
 		if groupFilter != "" {
 			if groupFilter == "ungrouped" || groupFilter == "none" {
 				if srv.GroupID != "" {
@@ -206,6 +209,24 @@ func (s *Service) ListServers(ctx context.Context, filter domain.ServerFilter) (
 	return out, nil
 }
 
+// GetServer returns a single enriched server view by ID within the caller's org.
+func (s *Service) GetServer(ctx context.Context, id string) (*domain.ServerView, error) {
+	if !domain.ValidServerID(id) {
+		return nil, domain.ErrNotFound
+	}
+	servers, err := s.ListServers(ctx, domain.ServerFilter{})
+	if err != nil {
+		return nil, err
+	}
+	for i := range servers {
+		if servers[i].ID == id {
+			view := servers[i]
+			return &view, nil
+		}
+	}
+	return nil, domain.ErrNotFound
+}
+
 func containsString(list []string, target string) bool {
 	for _, v := range list {
 		if v == target {
@@ -215,10 +236,26 @@ func containsString(list []string, target string) bool {
 	return false
 }
 
+// The router's RemoteAddr originates at the Hub trust boundary. Only
+// legacy Agents use that observation as a display fallback.
+func applyLegacyPeerAddress(v *domain.ServerView) {
+	if v.Mode != "agent" || v.PublicIP != "" || v.PublicIPSource != "" ||
+		slices.Contains(v.Host.Capabilities, clientip.HostAddressCapability) {
+		return
+	}
+	if ip, ok := clientip.PublicHostIP(v.Status.RemoteAddr); ok {
+		server := *v.Server
+		server.PublicIP, server.PublicIPSource = ip.String(), "peer"
+		v.Server = &server
+	}
+}
+
 func matchesServerQuery(v domain.ServerView, q string) bool {
 	if strings.Contains(strings.ToLower(v.Name), q) ||
 		strings.Contains(strings.ToLower(v.ID), q) ||
 		strings.Contains(strings.ToLower(v.Host.Hostname), q) ||
+		strings.Contains(strings.ToLower(v.PublicIP), q) ||
+		strings.Contains(strings.ToLower(v.LANIP), q) ||
 		strings.Contains(strings.ToLower(v.Status.RemoteAddr), q) ||
 		strings.Contains(strings.ToLower(v.Note), q) ||
 		strings.Contains(strings.ToLower(v.GroupName), q) {

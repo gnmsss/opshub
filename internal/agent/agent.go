@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc"
@@ -23,6 +24,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	agentv1 "opshub/gen/opshub/agent/v1"
 	"opshub/internal/agent/control"
@@ -80,9 +82,10 @@ func (c *Config) Save(path string) error {
 
 // DialOptions customizes TLS trust roots and runtime paths for the agent.
 type DialOptions struct {
-	RootCAs    *x509.CertPool
-	ServerName string
-	TrashDir   string
+	RootCAs          *x509.CertPool
+	ServerName       string
+	TrashDir         string
+	DisableIMDSProbe bool
 }
 
 // dial connects to the server URL (http:// = plaintext h2c, https:// = TLS/mTLS).
@@ -186,11 +189,12 @@ func RegisterWithOptions(ctx context.Context, server, token string, opts *DialOp
 }
 
 type Agent struct {
-	cfgMu   sync.RWMutex
-	cfg     *Config
-	opts    *DialOptions
-	log     *slog.Logger
-	control *control.Service
+	cfgMu     sync.RWMutex
+	cfg       *Config
+	opts      *DialOptions
+	log       *slog.Logger
+	control   *control.Service
+	addresses atomic.Pointer[sysinfo.AddressObservation]
 }
 
 func New(cfg *Config, log *slog.Logger) *Agent {
@@ -259,6 +263,9 @@ func (a *Agent) RotateCertificate(ctx context.Context, client agentv1.AgentServi
 // Run keeps the agent connected until ctx is cancelled, reconnecting with
 // exponential backoff.
 func (a *Agent) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go sysinfo.WatchHostAddresses(ctx, a.opts != nil && a.opts.DisableIMDSProbe, a.addresses.Store)
 	backoff := time.Second
 	for {
 		cfg := a.configSnapshot()
@@ -311,8 +318,13 @@ func (a *Agent) session(ctx context.Context, client agentv1.AgentServiceClient) 
 	if err != nil {
 		return err
 	}
+	host := sysinfo.Host(ctx)
+	sentAddresses := a.addresses.Load()
+	if host.PublicIp == "" && sentAddresses != nil && sentAddresses.Source == "imds" {
+		host.PublicIp, host.PublicIpSource = sentAddresses.Public, sentAddresses.Source
+	}
 	if err := stream.Send(&agentv1.ConnectRequest{Payload: &agentv1.ConnectRequest_Hello{
-		Hello: &agentv1.Hello{Host: sysinfo.Host(ctx)},
+		Hello: &agentv1.Hello{Host: host},
 	}}); err != nil {
 		return err
 	}
@@ -363,9 +375,16 @@ func (a *Agent) session(ctx context.Context, client agentv1.AgentServiceClient) 
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	for {
+		var update *agentv1.HostInfo
+		if current := a.addresses.Load(); current != nil && current != sentAddresses {
+			update = proto.CloneOf(host)
+			current.SetHost(update)
+			sentAddresses = current
+		}
 		hb := &agentv1.ConnectRequest{Payload: &agentv1.ConnectRequest_Heartbeat{Heartbeat: &agentv1.Heartbeat{
 			Metrics:   collector.Collect(ctx),
 			Timestamp: sysinfo.Now(),
+			Host:      update,
 		}}}
 		if err := stream.Send(hb); err != nil {
 			return err

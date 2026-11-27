@@ -93,6 +93,9 @@ func (s *setupRead) Recv() (*agentv1.ReadFileResponse, error) {
 }
 func (f *setupAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
 	f.calls = append(f.calls, "read "+r.Path)
+	if strings.HasSuffix(r.Path, "/opshub-00-common.conf") {
+		return nil, status.Error(codes.NotFound, "fixture has no common file")
+	}
 	if r.Path != "/etc/nginx/nginx.conf" {
 		f.t.Fatal("unexpected read")
 	}
@@ -100,6 +103,11 @@ func (f *setupAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, _
 		f.t.Fatal("unbounded preflight read")
 	}
 	return &setupRead{data: []byte(f.conf), err: f.readErr, cancel: f.cancel}, nil
+}
+
+func (f *setupAgent) ListDir(_ context.Context, r *agentv1.ListDirRequest, _ ...grpc.CallOption) (*agentv1.ListDirResponse, error) {
+	f.calls = append(f.calls, "list "+r.Path)
+	return &agentv1.ListDirResponse{Path: r.Path}, nil
 }
 
 type setupWrite struct {
@@ -195,7 +203,7 @@ func TestSetupNativePreflightSuccessOrder(t *testing.T) {
 	if e := m.setupEnvWithControl(context.Background(), env, f, func(string) {}); e != nil {
 		t.Fatal(e)
 	}
-	want := []string{"nginx -v", "read /etc/nginx/nginx.conf", "mkdir -p " + strings.Join(ResolveEnv(env).Dirs(), " "), "write /etc/nginx/conf.d/opshub-00-common.conf", "nginx -v", "nginx -t", "nginx -s reload"}
+	want := []string{"nginx -v", "read /etc/nginx/nginx.conf", "mkdir -p " + strings.Join(ResolveEnv(env).Dirs(), " "), "read /etc/nginx/conf.d/opshub-00-common.conf", "list /etc/nginx/conf.d", "write /etc/nginx/conf.d/opshub-00-common.conf", "nginx -v", "nginx -t", "nginx -s reload"}
 	if !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("order: %v", f.calls)
 	}
@@ -242,7 +250,7 @@ func TestSetupDockerKeepsOriginalSequence(t *testing.T) {
 	if e := m.setupEnvWithControl(context.Background(), env, f, func(string) {}); e != nil {
 		t.Fatal(e)
 	}
-	want := []string{"mkdir -p " + strings.Join(ResolveEnv(env).Dirs(), " "), "write /synthetic/nginx/conf.d/opshub-00-common.conf", "write /synthetic/nginx/docker-compose.yml", "docker compose version", "docker compose -p opshub-nginx -f /synthetic/nginx/docker-compose.yml up -d", "docker exec opshub-nginx nginx -v", "docker exec opshub-nginx nginx -t", "docker exec opshub-nginx nginx -s reload"}
+	want := []string{"mkdir -p " + strings.Join(ResolveEnv(env).Dirs(), " "), "read /synthetic/nginx/conf.d/opshub-00-common.conf", "list /synthetic/nginx/conf.d", "write /synthetic/nginx/conf.d/opshub-00-common.conf", "write /synthetic/nginx/docker-compose.yml", "docker compose version", "docker compose -p opshub-nginx -f /synthetic/nginx/docker-compose.yml up -d", "docker exec opshub-nginx nginx -v", "docker exec opshub-nginx nginx -t", "docker exec opshub-nginx nginx -s reload"}
 	if !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("docker order: %v", f.calls)
 	}

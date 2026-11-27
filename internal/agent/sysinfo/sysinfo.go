@@ -20,6 +20,7 @@ import (
 
 	agentv1 "opshub/gen/opshub/agent/v1"
 	"opshub/internal/common/version"
+	"opshub/internal/platform/clientip"
 )
 
 func Host(ctx context.Context) *agentv1.HostInfo {
@@ -28,9 +29,10 @@ func Host(ctx context.Context) *agentv1.HostInfo {
 		Arch:         runtime.GOARCH,
 		CpuCores:     uint32(runtime.NumCPU()),
 		AgentVersion: version.Version,
-		IpAddrs:      ipAddrs(),
-		Capabilities: []string{"mtls"},
+		Capabilities: []string{"mtls", clientip.HostAddressCapability},
 	}
+	addresses := hostAddressNICs()
+	addresses.SetHost(h)
 	if info, err := host.InfoWithContext(ctx); err == nil {
 		h.Hostname = info.Hostname
 		h.Platform = info.Platform
@@ -60,14 +62,6 @@ func hostInterface(iface net.Interface) bool {
 		}
 	}
 	return true
-}
-
-func ipAddrs() []string {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return nil
-	}
-	return collectIPAddrs(ifaces, func(iface net.Interface) ([]net.Addr, error) { return iface.Addrs() })
 }
 
 func collectIPAddrs(ifaces []net.Interface, addresses func(net.Interface) ([]net.Addr, error)) []string {

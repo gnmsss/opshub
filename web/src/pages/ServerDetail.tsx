@@ -1,8 +1,9 @@
 import { useRequestScope } from '../hooks/useRequestScope'
-import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { publicAddressHint, resolveServerDisplayIPs } from '../utils/serverIp'
+import ServerAddressValue from '../components/servers/ServerAddressValue'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { App, Button, Card, Col, Descriptions, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Spin, Tabs, Tag, Typography } from 'antd'
+import { App, Button, Card, Col, Descriptions, Empty, Flex, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Tabs, Tag, Typography } from 'antd'
 import {
   ArrowLeftOutlined,
   ClockCircleOutlined,
@@ -277,7 +278,6 @@ function AgentServerDetail({ id }: { id: string }) {
   })
   const tunnelReady = Boolean(server.online && server.agent_control_tunnel_attached !== false)
   const displayIPs = resolveServerDisplayIPs(server)
-  const primaryIp = displayIPs.primary || '—'
   const appShellHasBanner =
     capabilities.license.status === 'expired' ||
     capabilities.license.status === 'invalid' ||
@@ -312,7 +312,6 @@ function AgentServerDetail({ id }: { id: string }) {
                 label={server.online ? (server.mtls_enabled === false ? '在线 · 兼容' : '在线 · mTLS') : 'Agent 离线'}
                 tooltip={control.label}
               />
-              <StatusPill tone="neutral" dot={false} label={primaryIp} mono />
               {(server.group_name || server.group) && (
                 <StatusPill tone="brand" dot={false} label={server.group_name || server.group} />
               )}
@@ -321,6 +320,16 @@ function AgentServerDetail({ id }: { id: string }) {
                   {tag}
                 </Tag>
               ))}
+            </Flex>
+            <Flex vertical gap={4} style={{ paddingLeft: 34 }}>
+                <Space size={4}>
+                  <Typography.Text type="secondary">公网 IP</Typography.Text>
+                  <ServerAddressValue ips={displayIPs.publicIPs} hint={publicAddressHint(displayIPs)} />
+                </Space>
+                <Space size={4}>
+                  <Typography.Text type="secondary">内网 IP</Typography.Text>
+                  <ServerAddressValue ips={displayIPs.privateIPs} hint="宿主机内网地址" />
+                </Space>
             </Flex>
             <Typography.Text style={{ fontSize: 12, color: 'var(--oh-text-muted)', paddingLeft: 34 }}>
               {server.host.platform || server.host.os} {server.host.platform_version} · {server.host.kernel_version || server.host.arch} ·{' '}
@@ -424,12 +433,13 @@ function AgentServerDetail({ id }: { id: string }) {
                             { key: 'ker', label: '内核版本', children: <span className="oh-mono">{server.host.kernel_version || '—'}</span> },
                             {
                               key: 'ips',
-                              label: 'IP 地址',
-                              children: (
-                                <span className="oh-mono">
-                                  {[displayIPs.publicIPs.length ? `公网 ${displayIPs.publicIPs.join(', ')}` : '', displayIPs.privateIPs.length ? `内网 ${displayIPs.privateIPs.join(', ')}` : ''].filter(Boolean).join(' · ') || '—'}
-                                </span>
-                              ),
+                              label: '公网 IP',
+                              children: <ServerAddressValue ips={displayIPs.publicIPs} hint={publicAddressHint(displayIPs)} />,
+                            },
+                            {
+                              key: 'lan-ip',
+                              label: '内网 IP',
+                              children: <ServerAddressValue ips={displayIPs.privateIPs} hint="宿主机内网地址" />,
                             },
                             {
                               key: 'up',

@@ -11,8 +11,12 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	agentv1 "opshub/gen/opshub/agent/v1"
 	sitedomain "opshub/internal/modules/site/domain"
+	"opshub/internal/modules/site/domain/nginxparser"
 	"opshub/internal/platform/extension"
 	"opshub/internal/server/docker"
 	"opshub/internal/server/hub"
@@ -54,6 +58,7 @@ type Manager struct {
 	dnsProviderResolver func(ctx context.Context, credID string) (sitedomain.DNSProvider, error)
 	dialer              extension.AgentControlDialer
 	renewDrainer        extension.LoopDrainer
+	discovery           nginxDiscoveryCache
 }
 
 // SetAgentDialer routes all agent control dials through AgentRouter (enabling
@@ -213,7 +218,17 @@ func (m *Manager) setupEnvWithAdmission(ctx context.Context, e *store.WebEnv, c 
 		diagnostic.CommonConfig = "unknown"
 	}
 	common := path.Join(env.ConfDir, "opshub-00-common.conf")
-	if err := remote.WriteFile(ctx, c, common, []byte(CommonConf), 0o644); err != nil {
+	prior, err := readDiskSiteConfig(ctx, c, common)
+	if err != nil {
+		return err
+	}
+	if err := requireOwnedConfig(prior, nginxparser.ManagedCommonHeader); err != nil {
+		if diagnostic != nil {
+			diagnostic.commonOwnershipConflict = true
+		}
+		return err
+	}
+	if err := writeSiteCandidate(ctx, c, prior, diskSiteConfig{path: common, bytes: []byte(CommonConf), exists: true}); err != nil {
 		return err
 	}
 
@@ -375,6 +390,9 @@ func (m *Manager) applyLocked(ctx context.Context, env *Env, c agentv1.AgentCont
 	if err != nil {
 		return err
 	}
+	if err := m.requireSiteConfigOwnership(ctx, prior, s, s.Name); err != nil {
+		return err
+	}
 	var old diskSiteConfig
 	if oldName != "" && oldName != s.Name {
 		if path.Base(oldName) != oldName || oldName == "." || oldName == ".." {
@@ -382,6 +400,9 @@ func (m *Manager) applyLocked(ctx context.Context, env *Env, c agentv1.AgentCont
 		}
 		old, err = readDiskSiteConfig(ctx, c, env.ConfPath(oldName))
 		if err != nil {
+			return err
+		}
+		if err := m.requireSiteConfigOwnership(ctx, old, s, oldName); err != nil {
 			return err
 		}
 	}
@@ -402,10 +423,12 @@ func (m *Manager) applyLocked(ctx context.Context, env *Env, c agentv1.AgentCont
 		return errSiteConfigRead
 	}
 	candidate := diskSiteConfig{path: prior.path, bytes: []byte(renderWithCertDir(s, env, certDir)), exists: true}
-	if err := remote.WriteFile(ctx, c, candidate.path, candidate.bytes, 0o644); err != nil {
+	if err := writeSiteCandidate(ctx, c, prior, candidate); err != nil {
 		// A lost write reply may follow an atomic rename. Restore only a
 		// positively observed candidate; still report the lost receipt.
-		restoreSiteConfigs(ctx, c, prior, candidate, diskSiteConfig{}, diskSiteConfig{})
+		if status.Code(err) != codes.AlreadyExists {
+			restoreSiteConfigs(ctx, c, prior, candidate, diskSiteConfig{}, diskSiteConfig{})
+		}
 		return errSiteConfigWrite
 	}
 	now, err = readDiskSiteConfig(ctx, c, candidate.path)
@@ -460,9 +483,18 @@ func (m *Manager) applyRawConfigLocked(ctx context.Context, env *Env, c agentv1.
 	if err != nil {
 		return err
 	}
-	candidate := diskSiteConfig{path: confPath, bytes: []byte(rawConfig), exists: true}
-	if err := remote.WriteFile(ctx, c, candidate.path, candidate.bytes, 0o644); err != nil {
-		restoreSiteConfigs(ctx, c, prior, candidate, diskSiteConfig{}, diskSiteConfig{})
+	if err := m.requireSiteConfigOwnership(ctx, prior, s, s.Name); err != nil {
+		return err
+	}
+	current, err := readDiskSiteConfig(ctx, c, prior.path)
+	if err != nil || !equalDiskSiteConfig(current, prior) {
+		return errSiteConfigRead
+	}
+	candidate := diskSiteConfig{path: confPath, bytes: []byte(managedSiteConfig(rawConfig)), exists: true}
+	if err := writeSiteCandidate(ctx, c, prior, candidate); err != nil {
+		if status.Code(err) != codes.AlreadyExists {
+			restoreSiteConfigs(ctx, c, prior, candidate, diskSiteConfig{}, diskSiteConfig{})
+		}
 		return errSiteConfigWrite
 	}
 	now, err := readDiskSiteConfig(ctx, c, candidate.path)
@@ -510,16 +542,29 @@ func (m *Manager) Remove(ctx context.Context, s *store.Site, removeRoot bool) er
 	if err != nil {
 		return err
 	}
+	prior, err := readDiskSiteConfig(ctx, c, env.ConfPath(s.Name))
+	if err != nil {
+		return err
+	}
+	if err := m.requireSiteConfigOwnership(ctx, prior, s, s.Name); err != nil {
+		return err
+	}
 	if removeRoot && s.Type == "static" && s.Config.Root != "" && !allowSiteRootRemoval(ctx, c, s.Config.Root, env.CertRoot) {
 		return errors.New("网站目录与托管证书目录重叠，未提交删除")
 	}
-	if err := remote.Remove(ctx, c, env.ConfPath(s.Name)); err != nil {
-		return err
-	}
-	if out, err := remote.Output(ctx, c, env.NginxCmd("-t"), 30*time.Second); err == nil {
-		_, _ = remote.Output(ctx, c, env.NginxCmd("-s", "reload"), 30*time.Second)
-	} else {
-		m.log.Warn("nginx -t failed after removing site", "site", s.Name, "out", out)
+	if prior.exists {
+		current, err := readDiskSiteConfig(ctx, c, prior.path)
+		if err != nil || !equalDiskSiteConfig(current, prior) {
+			return errSiteConfigRead
+		}
+		if err := remote.Remove(ctx, c, prior.path); err != nil {
+			return err
+		}
+		if exit, ok := siteExit(ctx, c, env.NginxCmd("-t")); ok && exit == 0 {
+			_, _ = siteExit(ctx, c, env.NginxCmd("-s", "reload"))
+		} else {
+			m.log.Warn("nginx -t failed after removing site", "site", s.Name)
+		}
 	}
 	if removeRoot && s.Type == "static" && s.Config.Root != "" {
 		if err := remote.Remove(ctx, c, s.Config.Root); err != nil {

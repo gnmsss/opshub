@@ -253,6 +253,10 @@ func (c *SSHControlClient) Chmod(ctx context.Context, in *agentv1.ChmodRequest, 
 	return &agentv1.ChmodResponse{}, nil
 }
 
+func (c *SSHControlClient) DiscoverNginxSites(context.Context, *agentv1.DiscoverNginxSitesRequest, ...grpc.CallOption) (*agentv1.DiscoverNginxSitesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "Nginx inventory requires an Agent")
+}
+
 func (c *SSHControlClient) Docker(_ context.Context, _ *agentv1.DockerRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.DockerResponse], error) {
 	return nil, status.Error(codes.Unimplemented, "docker API proxy requires opshub-agent mode")
 }

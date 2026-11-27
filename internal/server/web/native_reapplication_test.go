@@ -21,11 +21,11 @@ type reapplyAgent struct {
 }
 
 func (f *reapplyAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, o ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
-	if r.Path == "/etc/nginx/nginx.conf" {
-		return f.setupAgent.ReadFile(ctx, r, o...)
+	if r.Path == "/etc/nginx/nginx.conf" || strings.HasSuffix(r.Path, "/opshub-00-common.conf") {
+		return f.diagnosticAgent.ReadFile(ctx, r, o...)
 	}
 	f.calls = append(f.calls, "read "+r.Path)
-	data := "OLD_SITE"
+	data := managedSiteConfig("# OLD_SITE\n")
 	if candidate, exists := f.files[r.Path]; exists {
 		data = candidate
 	}
@@ -233,7 +233,7 @@ type reapplyWrite struct {
 
 func (s *reapplyWrite) CloseAndRecv() (*agentv1.WriteFileResponse, error) {
 	r, e := s.diagnosticWrite.CloseAndRecv()
-	if s.fail && string(s.data) == "OLD_SITE" {
+	if s.fail && string(s.data) == managedSiteConfig("# OLD_SITE\n") {
 		return nil, errors.New("PRIVATE_RESTORE_RECEIPT")
 	}
 	return r, e

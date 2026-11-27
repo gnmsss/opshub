@@ -29,6 +29,76 @@ service AgentControlService {
   // The first response carries status and content_type; data follows in
   // chunks (streaming endpoints such as logs or image pull keep sending).
   rpc Docker(DockerRequest) returns (stream DockerResponse);
+
+  // DiscoverNginxSites returns structured observations and sanitized
+  // previews. It never changes configuration or reloads a service.
+  rpc DiscoverNginxSites(DiscoverNginxSitesRequest) returns (DiscoverNginxSitesResponse);
+}
+
+message DiscoverNginxSitesRequest {
+  string nginx_bin = 1;
+  string nginx_conf_dir = 2;
+  bool docker_managed = 3;
+}
+
+message DiscoverNginxSitesResponse {
+  string status = 1;
+  string discovery_mode = 2;
+  repeated NginxInventoryEntry entries = 3;
+  bool truncated = 4;
+  repeated string warnings = 5;
+}
+
+message NginxInventoryEntry {
+  string id = 1;
+  string protocol = 2;
+  repeated string names = 3;
+  repeated string kinds = 4;
+  repeated NginxInventorySource sources = 5;
+  repeated NginxInventoryListener listeners = 6;
+  repeated NginxInventoryRoute routes = 7;
+  repeated NginxInventoryCertificate certificates = 8;
+  bool tls_passthrough = 9;
+  string preview = 10; // sanitized at the agent
+  bool http_redirect_to_https = 11;
+}
+
+message NginxInventorySource {
+  string path = 1;
+  string canonical_path = 2;
+  int32 line = 3;
+  bool managed_header = 4;
+  int32 end_line = 5;
+}
+
+message NginxInventoryListener {
+  string address = 1;
+  uint32 port = 2;
+  string transport = 3;
+  bool ssl = 4;
+  bool http2 = 5;
+  bool proxy_protocol = 6;
+  bool default_server = 7;
+  bool http3 = 8;
+}
+
+message NginxInventoryRoute {
+  string location = 1;
+  string kind = 2;
+  string target = 3;
+  repeated string upstream_members = 4;
+  NginxInventorySource source = 5;
+  string sni = 6;
+}
+
+message NginxInventoryCertificate {
+  string path = 1;
+  string status = 2;
+  int64 not_after_unix = 3;
+  repeated string dns_names = 4;
+  string common_name = 5;
+  string issuer = 6;
+  string fingerprint_sha256 = 7;
 }
 
 // ---- terminal ----

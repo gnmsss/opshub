@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,6 +18,7 @@ import (
 	agentv1 "opshub/gen/opshub/agent/v1"
 	alertingdomain "opshub/internal/modules/alerting/domain"
 	entitlementdomain "opshub/internal/modules/entitlement/domain"
+	"opshub/internal/platform/clientip"
 	"opshub/internal/platform/eventbus"
 	"opshub/internal/platform/ha"
 	"opshub/internal/platform/mtls"
@@ -83,6 +85,7 @@ type conn struct {
 	metrics       *Metrics
 	agg           minuteAgg
 	diskAgg       diskMinuteAgg
+	hostInventory hostInventoryStream
 	// stream + sendMu serialize all outbound ConnectResponse frames (Welcome, RotateCertNotice).
 	stream agentv1.AgentService_ConnectServer
 	sendMu sync.Mutex
@@ -268,7 +271,12 @@ func hostFromProto(p *agentv1.HostInfo) store.HostInfo {
 	if p == nil {
 		return store.HostInfo{}
 	}
+	var addresses store.HostAddresses
+	if slices.Contains(p.GetCapabilities(), clientip.HostAddressCapability) {
+		addresses = sanitizeHostAddresses(p)
+	}
 	return store.HostInfo{
+		Addresses:       addresses,
 		Hostname:        p.GetHostname(),
 		OS:              p.GetOs(),
 		Platform:        p.GetPlatform(),
@@ -408,15 +416,10 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 	if hello == nil {
 		return status.Error(codes.InvalidArgument, "first message must be hello")
 	}
-	if !h.QuiesceWrites() {
-		if err := h.store.UpdateServerHost(stream.Context(), srv.ID, hostFromProto(hello.GetHost())); err != nil {
-			h.log.Error("update host", "id", srv.ID, "err", err)
-		}
-	}
-
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
 	c := &conn{ctx: ctx, cancel: cancel, orgID: srv.OrgID, connectedAt: time.Now(), remoteAddr: h.connectionAddress(stream.Context()), transportPeer: socketPeer(stream.Context()), connectTLS: isDirectTLS(stream.Context()), stream: stream}
+	c.hostInventory = newHostInventoryStream(srv, hello.GetHost())
 
 	h.mu.Lock()
 	if old, ok := h.conns[srv.ID]; ok {
@@ -424,6 +427,7 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 	}
 	h.conns[srv.ID] = c
 	h.mu.Unlock()
+	h.syncHostInventory(srv.ID, c, nil, true)
 
 	h.log.Info("agent connected", "id", srv.ID, "name", srv.Name, "remote", c.remoteAddr)
 	if bus := h.eventBus(); bus != nil {
@@ -514,6 +518,7 @@ func (h *Hub) Connect(stream agentv1.AgentService_ConnectServer) error {
 func (h *Hub) handle(id string, c *conn, msg *agentv1.ConnectRequest) {
 	switch p := msg.GetPayload().(type) {
 	case *agentv1.ConnectRequest_Heartbeat:
+		h.syncHostInventory(id, c, p.Heartbeat.GetHost(), false)
 		m := p.Heartbeat.GetMetrics()
 		now := time.Now()
 		snap := &Metrics{

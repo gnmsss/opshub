@@ -216,7 +216,7 @@ func (s *Store) ListServerAgentCertificates(ctx context.Context, serverID string
 
 // RegisterServerWithMTLS atomically validates and consumes the enrollment token,
 // enforces QuotaGuard inside the transaction, creates the agent server with
-// mtls_enabled = 1 and secret_hash = '', and persists the initial active leaf certificate.
+// mtls_enabled = 1 and secret_hash = ”, and persists the initial active leaf certificate.
 func (s *Store) RegisterServerWithMTLS(
 	ctx context.Context,
 	token string,
@@ -285,6 +285,7 @@ func (s *Store) RegisterServerWithMTLS(
 
 	hostJSON, _ := json.Marshal(host)
 	srv := &Server{
+		HostAddresses:    agentInventoryAddresses(host),
 		Mode:             "agent",
 		ID:               serverID,
 		Name:             host.Hostname,
@@ -297,9 +298,9 @@ func (s *Store) RegisterServerWithMTLS(
 		srv.Name = srv.ID
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO servers (id, name, secret_hash, host_json, created_at, mode, mtls_enabled, active_cert_sha256)
-		VALUES (?, ?, '', ?, ?, 'agent', 1, ?)`,
-		srv.ID, srv.Name, string(hostJSON), srv.CreatedAt, srv.ActiveCertSHA256); err != nil {
+		INSERT INTO servers (id, name, secret_hash, host_json, created_at, mode, mtls_enabled, active_cert_sha256, lan_ip, public_ip, public_ip_source)
+		VALUES (?, ?, '', ?, ?, 'agent', 1, ?, ?, ?, ?)`,
+		srv.ID, srv.Name, string(hostJSON), srv.CreatedAt, srv.ActiveCertSHA256, srv.LANIP, srv.PublicIP, srv.PublicIPSource); err != nil {
 		return nil, nil, err
 	}
 	if err := insertAgentCertTx(ctx, tx, cert); err != nil {
@@ -313,7 +314,7 @@ func (s *Store) RegisterServerWithMTLS(
 
 // ActivateServerMTLS atomically and irreversibly transitions a legacy agent
 // host (mtls_enabled = 0) to mTLS by recording its active certificate, setting
-// mtls_enabled = 1, active_cert_sha256, and clearing secret_hash = ''.
+// mtls_enabled = 1, active_cert_sha256, and clearing secret_hash = ”.
 func (s *Store) ActivateServerMTLS(ctx context.Context, serverID string, cert *AgentCertificate) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -390,7 +391,7 @@ func (s *Store) StageRotatingAgentCertificate(ctx context.Context, serverID stri
 
 // CommitRotatingAgentCertificate promotes the staged certificate matching
 // newFingerprint to active, revokes the previous active certificate, and ensures
-// servers.mtls_enabled = 1 and secret_hash = ''.
+// servers.mtls_enabled = 1 and secret_hash = ”.
 func (s *Store) CommitRotatingAgentCertificate(ctx context.Context, serverID, newFingerprint string) (*AgentCertificate, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

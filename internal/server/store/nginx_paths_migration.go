@@ -12,14 +12,19 @@ const nginxPathsMigration = `ALTER TABLE web_envs ADD COLUMN nginx_bin TEXT NOT 
 ALTER TABLE web_envs ADD COLUMN nginx_conf_dir TEXT NOT NULL DEFAULT '';`
 
 func migrateNginxPaths(ctx context.Context, tx *platformdb.Tx, dialect platformdb.Dialect) error {
-	for _, column := range []string{"nginx_bin", "nginx_conf_dir"} {
+	return addInventoryTextColumns(ctx, tx, dialect, "web_envs", []string{"nginx_bin", "nginx_conf_dir"})
+}
+
+// Names are migration constants. Each column is checked independently.
+func addInventoryTextColumns(ctx context.Context, tx *platformdb.Tx, dialect platformdb.Dialect, table string, columns []string) error {
+	for _, column := range columns {
 		if dialect == platformdb.DialectPostgres {
-			if _, err := tx.ExecContext(ctx, "ALTER TABLE web_envs ADD COLUMN IF NOT EXISTS "+column+" TEXT NOT NULL DEFAULT ''"); err != nil {
+			if _, err := tx.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN IF NOT EXISTS "+column+" TEXT NOT NULL DEFAULT ''"); err != nil {
 				return err
 			}
 			continue
 		}
-		rows, err := tx.QueryContext(ctx, "PRAGMA table_info(web_envs)")
+		rows, err := tx.QueryContext(ctx, "PRAGMA table_info("+table+")")
 		if err != nil {
 			return err
 		}
@@ -42,7 +47,7 @@ func migrateNginxPaths(ctx context.Context, tx *platformdb.Tx, dialect platformd
 			return err
 		}
 		if !exists {
-			if _, err := tx.ExecContext(ctx, "ALTER TABLE web_envs ADD COLUMN "+column+" TEXT NOT NULL DEFAULT ''"); err != nil {
+			if _, err := tx.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" TEXT NOT NULL DEFAULT ''"); err != nil {
 				return err
 			}
 		}

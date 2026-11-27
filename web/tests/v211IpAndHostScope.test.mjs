@@ -21,15 +21,15 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{p
 const json=data=>new Response(JSON.stringify(data),{headers:{'content-type':'application/json'}})
 const detection=id=>({server_id:id,env:null,control_status:'ready',detect:{docker:true,native_nginx:true,conf_d_included:true,docker_status:'verified',native_status:'verified',config_status:'include_verified',native_version:'1.24.0'}})
 
-test('IP display rejects loopback including mapped IPv6, preserves VPC and separates/deduplicates public sources',()=>{
+test('IP display rejects loopback sources and preserves VPC for an old Agent',()=>{
   for(const remote_addr of ['127.0.0.1','127.5.6.7','::1','::ffff:127.0.0.1','::','0.0.0.0','169.254.1.1','fe80::1','bad']){
     const ips=resolveServerDisplayIPs({remote_addr,host:{ip_addrs:['127.0.0.1','::1','172.24.46.14','172.24.46.14']}})
-    assert.equal(ips.primary,'172.24.46.14');assert.deepEqual(ips.publicIPs,[])
+    assert.equal(ips.privateIP,'172.24.46.14');assert.equal(ips.publicIP,null);assert.deepEqual(ips.publicIPs,[])
   }
   const ips=resolveServerDisplayIPs({remote_addr:'8.8.8.8',host:{ip_addrs:['172.24.46.14','8.8.8.8','2606:4700::1111']}})
-  assert.deepEqual(ips.all,['8.8.8.8','2606:4700::1111','172.24.46.14'])
+  assert.deepEqual(ips.all,['172.24.46.14'])
   assert.deepEqual(ips.privateIPs,['172.24.46.14'])
-  assert.equal(resolveServerDisplayIPs({remote_addr:'10.0.0.1',host:{ip_addrs:['172.24.40.64']}}).primary,'172.24.40.64')
+  assert.equal(resolveServerDisplayIPs({remote_addr:'10.0.0.1',host:{ip_addrs:['172.24.40.64']}}).privateIP,'172.24.40.64')
 })
 
 test('all -> A -> B -> all, deep links and back preserve only common workbench tab',()=>{
@@ -59,6 +59,7 @@ test('Sites environment bar and modal props follow B even when only A has an env
     'react-router':{useSearchParams:()=>[new URLSearchParams(),()=>{}]},
     '../api':{webApi:{sites:async()=>[],envs:async()=>[{server_id:A,server_name:'服务器1',online:true,env:null}]},webStreams},
     '../services/wave2Api':{wave2Api:{listDNSCredentials:async()=>[]}},
+    '../components/web/NginxDiscoveryPanel':{default:()=>null, NginxDiscoveryCertificates:()=>null, useNginxDiscovery:()=>({scopeKey:scope,count:0})},
   })
   h.render(source.default,{});await h.flush()
   const tags=h.all().filter(n=>n.type===h.ui.Tag&&n.props.onClick)

@@ -81,7 +81,7 @@ test('CE-BUG-05 & Designer #1: Servers table total explicit column widths <= 108
   assert.ok(colStart >= 0 && colEnd > colStart)
   const colBlock = servers.slice(colStart, colEnd)
   const widths = [...colBlock.matchAll(/^\s{6}width:\s*(\d+),/gm)].map((m) => Number(m[1]))
-  assert.equal(widths.length, 6, `Expected explicit width on all 6 server columns, got ${widths.length}: ${widths}`)
+  assert.equal(widths.length, 7, `Expected explicit width on all 7 server columns, got ${widths.length}: ${widths}`)
   const totalWidth = widths.reduce((a, b) => a + b, 0)
   assert.ok(totalWidth <= 1080, `Server table total column width ${totalWidth}px exceeds 1080px`)
   assert.match(servers, /scroll=\{\{\s*x:\s*1055\s*\}\}/)

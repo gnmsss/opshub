@@ -4,6 +4,8 @@ import (
 	"net"
 	"reflect"
 	"testing"
+
+	agentv1 "opshub/gen/opshub/agent/v1"
 )
 
 func TestHostInterfaceFiltering(t *testing.T) {
@@ -46,5 +48,30 @@ func TestCollectIPAddrsPreservesVPCAndNormalizes(t *testing.T) {
 		if got := collectIPAddrs(interfaces, addresses); !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %v, want %v", got, want)
 		}
+	}
+}
+
+func TestBondVLANAndHostBridgesProvideDirectPublicAddresses(t *testing.T) {
+	for _, hostName := range []string{"bond0", "eth0.100", "br0", "vmbr0", "eth0"} {
+		t.Run(hostName, func(t *testing.T) {
+			ifaces := []net.Interface{
+				{Name: hostName, Flags: net.FlagUp}, {Name: "lxcbr0", Flags: net.FlagUp},
+				{Name: "veth42", Flags: net.FlagUp}, {Name: "wg0", Flags: net.FlagUp},
+			}
+			addrs := func(iface net.Interface) ([]net.Addr, error) {
+				if iface.Name != hostName {
+					t.Errorf("overlay interface inspected: %s", iface.Name)
+					return []net.Addr{&net.IPNet{IP: net.ParseIP("1.0.0.1")}}, nil
+				}
+				return []net.Addr{&net.IPNet{IP: net.ParseIP("8.8.8.8")}, &net.IPNet{IP: net.ParseIP("10.2.3.4")},
+					&net.IPNet{IP: net.ParseIP("10.1.1.1")}}, nil
+			}
+			snapshot := observeNICs(ifaces, addrs, []string{"10.2.3.4"})
+			host := &agentv1.HostInfo{}
+			snapshot.SetHost(host)
+			if host.PublicIp != "8.8.8.8" || host.PublicIpSource != "nic" || host.LanIp != "10.2.3.4" {
+				t.Fatalf("wrong first host observation: %v", host)
+			}
+		})
 	}
 }

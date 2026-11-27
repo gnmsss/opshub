@@ -47,6 +47,9 @@ message HostInfo {
   string agent_version = 10;
   int64 boot_time = 11; // unix seconds
   repeated string capabilities = 12;
+  string public_ip = 13;
+  string public_ip_source = 14;
+  string lan_ip = 15;
 }
 
 message Metrics {
@@ -142,6 +145,7 @@ message Hello {
 message Heartbeat {
   Metrics metrics = 1;
   int64 timestamp = 2; // unix milliseconds
+  HostInfo host = 3;
 }
 
 message Welcome {

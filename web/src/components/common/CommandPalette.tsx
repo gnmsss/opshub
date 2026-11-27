@@ -1,4 +1,4 @@
-import { resolveServerDisplayIPs } from '../../utils/serverIp'
+import { resolveServerDisplayIPs, serverAddressText } from '../../utils/serverIp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Flex, Input, Modal, Typography } from 'antd'
@@ -33,6 +33,7 @@ interface CommandItem {
   id: string
   group: string
   label: string
+  description?: string
   keywords: string
   icon: React.ReactNode
   badge?: React.ReactNode
@@ -83,6 +84,7 @@ export default function CommandPalette({ open, onClose }: Props) {
         id: `host-${s.id}`,
         group: '纳管服务器',
         label: `${s.name} · 单机工作台`,
+        description: serverAddressText(s),
         keywords: `${s.name} ${resolveServerDisplayIPs(s).all.join(' ')} ${s.host.hostname} server host`,
         icon: <CloudServerOutlined />,
         badge: <StatusPill tone={s.online ? 'ok' : 'err'} label={s.online ? '在线' : '离线'} />,
@@ -293,9 +295,12 @@ export default function CommandPalette({ open, onClose }: Props) {
                 >
                   <Flex align="center" gap={8} style={{ minWidth: 0 }}>
                     <span style={{ opacity: 0.85 }}>{item.icon}</span>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: active ? 600 : 500 }}>
-                      {item.label}
-                    </span>
+                    <Flex vertical style={{ minWidth: 0 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: active ? 600 : 500 }}>
+                        {item.label}
+                      </span>
+                      {item.description && <Typography.Text type="secondary" ellipsis={{ tooltip: item.description }}>{item.description}</Typography.Text>}
+                    </Flex>
                   </Flex>
                   {item.badge}
                 </button>

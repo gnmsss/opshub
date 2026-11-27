@@ -55,6 +55,7 @@ import StreamOutput, { type StreamJob } from '../components/StreamOutput'
 import CertModal from '../components/web/CertModal'
 import CertStatus, { certificateDate } from '../components/web/CertStatus'
 import EnvSetupModal from '../components/web/EnvSetupModal'
+import NginxDiscoveryPanel, { NginxDiscoveryCertificates, useNginxDiscovery } from '../components/web/NginxDiscoveryPanel'
 import SiteFormModal from '../components/web/SiteFormModal'
 import {
   CertInspectAndSyncDrawer,
@@ -481,7 +482,9 @@ export default function SitesPage() {
   const { scopeServerId, servers } = useHostScope()
   const modal = useScopedModal(scopeServerId)
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') || 'sites'
+  const requestedTab = params.get('tab')
+  const tab = !requestedTab || requestedTab === 'discovery' ? 'sites' : requestedTab
+  const discovery = useNginxDiscovery(scopeServerId)
   const [sites, setSites] = useState<Site[]>([])
   const [envs, setEnvs] = useState<ServerWebEnv[]>([])
   const [loading, setLoading] = useState(true)
@@ -900,10 +903,11 @@ export default function SitesPage() {
           items={[
             {
               key: 'sites',
-              label: `网站 ${scopedSites.length}`,
+              label: `网站 · 平台托管 ${scopedSites.length} / 本机发现 ${discovery.count}`,
               children: (
-                <>
+                <Flex vertical gap={16}>
                   {envBar}
+                  <Typography.Title level={5} style={{ margin: 0 }}>平台托管</Typography.Title>
                   {ready.length === 0 && !loading ? (
                     <Empty description="先点击上方的服务器，配置网站环境（只需一次）" />
                   ) : (
@@ -918,7 +922,8 @@ export default function SitesPage() {
                       locale={{ emptyText: '还没有网站，点击右上角「添加网站」' }}
                     />
                   )}
-                </>
+                  <NginxDiscoveryPanel key={discovery.scopeKey} discovery={discovery} now={certificateClock} />
+                </Flex>
               ),
             },
             {
@@ -967,6 +972,7 @@ export default function SitesPage() {
                     scroll={{ x: 'max-content' }}
                     locale={{ emptyText: inventoryCurrent ? '未记录网站证书或证书操作异常' : loading ? '正在读取证书登记' : '未能确认登记记录，请刷新' }}
                   />
+                  <NginxDiscoveryCertificates discovery={discovery} now={certificateClock} />
                 </Flex>
               ),
             },

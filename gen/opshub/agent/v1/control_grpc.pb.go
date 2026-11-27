@@ -19,16 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentControlService_Terminal_FullMethodName  = "/opshub.agent.v1.AgentControlService/Terminal"
-	AgentControlService_ListDir_FullMethodName   = "/opshub.agent.v1.AgentControlService/ListDir"
-	AgentControlService_ReadFile_FullMethodName  = "/opshub.agent.v1.AgentControlService/ReadFile"
-	AgentControlService_WriteFile_FullMethodName = "/opshub.agent.v1.AgentControlService/WriteFile"
-	AgentControlService_MakeDir_FullMethodName   = "/opshub.agent.v1.AgentControlService/MakeDir"
-	AgentControlService_Rename_FullMethodName    = "/opshub.agent.v1.AgentControlService/Rename"
-	AgentControlService_Remove_FullMethodName    = "/opshub.agent.v1.AgentControlService/Remove"
-	AgentControlService_Chmod_FullMethodName     = "/opshub.agent.v1.AgentControlService/Chmod"
-	AgentControlService_Exec_FullMethodName      = "/opshub.agent.v1.AgentControlService/Exec"
-	AgentControlService_Docker_FullMethodName    = "/opshub.agent.v1.AgentControlService/Docker"
+	AgentControlService_Terminal_FullMethodName           = "/opshub.agent.v1.AgentControlService/Terminal"
+	AgentControlService_ListDir_FullMethodName            = "/opshub.agent.v1.AgentControlService/ListDir"
+	AgentControlService_ReadFile_FullMethodName           = "/opshub.agent.v1.AgentControlService/ReadFile"
+	AgentControlService_WriteFile_FullMethodName          = "/opshub.agent.v1.AgentControlService/WriteFile"
+	AgentControlService_MakeDir_FullMethodName            = "/opshub.agent.v1.AgentControlService/MakeDir"
+	AgentControlService_Rename_FullMethodName             = "/opshub.agent.v1.AgentControlService/Rename"
+	AgentControlService_Remove_FullMethodName             = "/opshub.agent.v1.AgentControlService/Remove"
+	AgentControlService_Chmod_FullMethodName              = "/opshub.agent.v1.AgentControlService/Chmod"
+	AgentControlService_Exec_FullMethodName               = "/opshub.agent.v1.AgentControlService/Exec"
+	AgentControlService_Docker_FullMethodName             = "/opshub.agent.v1.AgentControlService/Docker"
+	AgentControlService_DiscoverNginxSites_FullMethodName = "/opshub.agent.v1.AgentControlService/DiscoverNginxSites"
 )
 
 // AgentControlServiceClient is the client API for AgentControlService service.
@@ -57,6 +58,9 @@ type AgentControlServiceClient interface {
 	// The first response carries status and content_type; data follows in
 	// chunks (streaming endpoints such as logs or image pull keep sending).
 	Docker(ctx context.Context, in *DockerRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[DockerResponse], error)
+	// DiscoverNginxSites returns structured observations and sanitized
+	// previews. It never changes configuration or reloads a service.
+	DiscoverNginxSites(ctx context.Context, in *DiscoverNginxSitesRequest, opts ...grpc.CallOption) (*DiscoverNginxSitesResponse, error)
 }
 
 type agentControlServiceClient struct {
@@ -200,6 +204,16 @@ func (c *agentControlServiceClient) Docker(ctx context.Context, in *DockerReques
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentControlService_DockerClient = grpc.ServerStreamingClient[DockerResponse]
 
+func (c *agentControlServiceClient) DiscoverNginxSites(ctx context.Context, in *DiscoverNginxSitesRequest, opts ...grpc.CallOption) (*DiscoverNginxSitesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiscoverNginxSitesResponse)
+	err := c.cc.Invoke(ctx, AgentControlService_DiscoverNginxSites_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentControlServiceServer is the server API for AgentControlService service.
 // All implementations must embed UnimplementedAgentControlServiceServer
 // for forward compatibility.
@@ -226,6 +240,9 @@ type AgentControlServiceServer interface {
 	// The first response carries status and content_type; data follows in
 	// chunks (streaming endpoints such as logs or image pull keep sending).
 	Docker(*DockerRequest, grpc.ServerStreamingServer[DockerResponse]) error
+	// DiscoverNginxSites returns structured observations and sanitized
+	// previews. It never changes configuration or reloads a service.
+	DiscoverNginxSites(context.Context, *DiscoverNginxSitesRequest) (*DiscoverNginxSitesResponse, error)
 	mustEmbedUnimplementedAgentControlServiceServer()
 }
 
@@ -265,6 +282,9 @@ func (UnimplementedAgentControlServiceServer) Exec(*ExecRequest, grpc.ServerStre
 }
 func (UnimplementedAgentControlServiceServer) Docker(*DockerRequest, grpc.ServerStreamingServer[DockerResponse]) error {
 	return status.Error(codes.Unimplemented, "method Docker not implemented")
+}
+func (UnimplementedAgentControlServiceServer) DiscoverNginxSites(context.Context, *DiscoverNginxSitesRequest) (*DiscoverNginxSitesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiscoverNginxSites not implemented")
 }
 func (UnimplementedAgentControlServiceServer) mustEmbedUnimplementedAgentControlServiceServer() {}
 func (UnimplementedAgentControlServiceServer) testEmbeddedByValue()                             {}
@@ -424,6 +444,24 @@ func _AgentControlService_Docker_Handler(srv interface{}, stream grpc.ServerStre
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentControlService_DockerServer = grpc.ServerStreamingServer[DockerResponse]
 
+func _AgentControlService_DiscoverNginxSites_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiscoverNginxSitesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentControlServiceServer).DiscoverNginxSites(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentControlService_DiscoverNginxSites_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentControlServiceServer).DiscoverNginxSites(ctx, req.(*DiscoverNginxSitesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentControlService_ServiceDesc is the grpc.ServiceDesc for AgentControlService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -450,6 +488,10 @@ var AgentControlService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Chmod",
 			Handler:    _AgentControlService_Chmod_Handler,
+		},
+		{
+			MethodName: "DiscoverNginxSites",
+			Handler:    _AgentControlService_DiscoverNginxSites_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

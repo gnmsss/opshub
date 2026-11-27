@@ -112,17 +112,20 @@ func (x *TunnelResponse) GetData() []byte {
 type HostInfo struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Hostname        string                 `protobuf:"bytes,1,opt,name=hostname,proto3" json:"hostname,omitempty"`
-	Os              string                 `protobuf:"bytes,2,opt,name=os,proto3" json:"os,omitempty"`
-	Platform        string                 `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
-	PlatformVersion string                 `protobuf:"bytes,4,opt,name=platform_version,json=platformVersion,proto3" json:"platform_version,omitempty"`
+	Os              string                 `protobuf:"bytes,2,opt,name=os,proto3" json:"os,omitempty"`                                                  // e.g. "linux"
+	Platform        string                 `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`                                      // e.g. "ubuntu"
+	PlatformVersion string                 `protobuf:"bytes,4,opt,name=platform_version,json=platformVersion,proto3" json:"platform_version,omitempty"` // e.g. "24.04"
 	KernelVersion   string                 `protobuf:"bytes,5,opt,name=kernel_version,json=kernelVersion,proto3" json:"kernel_version,omitempty"`
-	Arch            string                 `protobuf:"bytes,6,opt,name=arch,proto3" json:"arch,omitempty"`
+	Arch            string                 `protobuf:"bytes,6,opt,name=arch,proto3" json:"arch,omitempty"` // e.g. "amd64"
 	CpuCores        uint32                 `protobuf:"varint,7,opt,name=cpu_cores,json=cpuCores,proto3" json:"cpu_cores,omitempty"`
-	MemTotal        uint64                 `protobuf:"varint,8,opt,name=mem_total,json=memTotal,proto3" json:"mem_total,omitempty"`
+	MemTotal        uint64                 `protobuf:"varint,8,opt,name=mem_total,json=memTotal,proto3" json:"mem_total,omitempty"` // bytes
 	IpAddrs         []string               `protobuf:"bytes,9,rep,name=ip_addrs,json=ipAddrs,proto3" json:"ip_addrs,omitempty"`
 	AgentVersion    string                 `protobuf:"bytes,10,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty"`
-	BootTime        int64                  `protobuf:"varint,11,opt,name=boot_time,json=bootTime,proto3" json:"boot_time,omitempty"`
+	BootTime        int64                  `protobuf:"varint,11,opt,name=boot_time,json=bootTime,proto3" json:"boot_time,omitempty"` // unix seconds
 	Capabilities    []string               `protobuf:"bytes,12,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	PublicIp        string                 `protobuf:"bytes,13,opt,name=public_ip,json=publicIp,proto3" json:"public_ip,omitempty"`
+	PublicIpSource  string                 `protobuf:"bytes,14,opt,name=public_ip_source,json=publicIpSource,proto3" json:"public_ip_source,omitempty"`
+	LanIp           string                 `protobuf:"bytes,15,opt,name=lan_ip,json=lanIp,proto3" json:"lan_ip,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -241,25 +244,49 @@ func (x *HostInfo) GetCapabilities() []string {
 	return nil
 }
 
+func (x *HostInfo) GetPublicIp() string {
+	if x != nil {
+		return x.PublicIp
+	}
+	return ""
+}
+
+func (x *HostInfo) GetPublicIpSource() string {
+	if x != nil {
+		return x.PublicIpSource
+	}
+	return ""
+}
+
+func (x *HostInfo) GetLanIp() string {
+	if x != nil {
+		return x.LanIp
+	}
+	return ""
+}
+
 type Metrics struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CpuPercent    float64                `protobuf:"fixed64,1,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
-	MemUsed       uint64                 `protobuf:"varint,2,opt,name=mem_used,json=memUsed,proto3" json:"mem_used,omitempty"`
-	MemTotal      uint64                 `protobuf:"varint,3,opt,name=mem_total,json=memTotal,proto3" json:"mem_total,omitempty"`
-	DiskUsed      uint64                 `protobuf:"varint,4,opt,name=disk_used,json=diskUsed,proto3" json:"disk_used,omitempty"`
-	DiskTotal     uint64                 `protobuf:"varint,5,opt,name=disk_total,json=diskTotal,proto3" json:"disk_total,omitempty"`
-	Load1         float64                `protobuf:"fixed64,6,opt,name=load1,proto3" json:"load1,omitempty"`
-	Load5         float64                `protobuf:"fixed64,7,opt,name=load5,proto3" json:"load5,omitempty"`
-	Load15        float64                `protobuf:"fixed64,8,opt,name=load15,proto3" json:"load15,omitempty"`
-	Uptime        uint64                 `protobuf:"varint,9,opt,name=uptime,proto3" json:"uptime,omitempty"`
-	NetRxBytes    uint64                 `protobuf:"varint,10,opt,name=net_rx_bytes,json=netRxBytes,proto3" json:"net_rx_bytes,omitempty"`
-	NetTxBytes    uint64                 `protobuf:"varint,11,opt,name=net_tx_bytes,json=netTxBytes,proto3" json:"net_tx_bytes,omitempty"`
-	CpuStatus     string                 `protobuf:"bytes,12,opt,name=cpu_status,json=cpuStatus,proto3" json:"cpu_status,omitempty"`
-	MemoryStatus  string                 `protobuf:"bytes,13,opt,name=memory_status,json=memoryStatus,proto3" json:"memory_status,omitempty"`
-	DiskStatus    string                 `protobuf:"bytes,14,opt,name=disk_status,json=diskStatus,proto3" json:"disk_status,omitempty"`
-	NetworkStatus string                  `protobuf:"bytes,15,opt,name=network_status,json=networkStatus,proto3" json:"network_status,omitempty"`
-	NetRxRate     float64                 `protobuf:"fixed64,16,opt,name=net_rx_rate,json=netRxRate,proto3" json:"net_rx_rate,omitempty"`
-	NetTxRate     float64                 `protobuf:"fixed64,17,opt,name=net_tx_rate,json=netTxRate,proto3" json:"net_tx_rate,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CpuPercent float64                `protobuf:"fixed64,1,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
+	MemUsed    uint64                 `protobuf:"varint,2,opt,name=mem_used,json=memUsed,proto3" json:"mem_used,omitempty"`       // bytes
+	MemTotal   uint64                 `protobuf:"varint,3,opt,name=mem_total,json=memTotal,proto3" json:"mem_total,omitempty"`    // bytes
+	DiskUsed   uint64                 `protobuf:"varint,4,opt,name=disk_used,json=diskUsed,proto3" json:"disk_used,omitempty"`    // bytes, root filesystem
+	DiskTotal  uint64                 `protobuf:"varint,5,opt,name=disk_total,json=diskTotal,proto3" json:"disk_total,omitempty"` // bytes, root filesystem
+	Load1      float64                `protobuf:"fixed64,6,opt,name=load1,proto3" json:"load1,omitempty"`
+	Load5      float64                `protobuf:"fixed64,7,opt,name=load5,proto3" json:"load5,omitempty"`
+	Load15     float64                `protobuf:"fixed64,8,opt,name=load15,proto3" json:"load15,omitempty"`
+	Uptime     uint64                 `protobuf:"varint,9,opt,name=uptime,proto3" json:"uptime,omitempty"`                              // seconds
+	NetRxBytes uint64                 `protobuf:"varint,10,opt,name=net_rx_bytes,json=netRxBytes,proto3" json:"net_rx_bytes,omitempty"` // cumulative
+	NetTxBytes uint64                 `protobuf:"varint,11,opt,name=net_tx_bytes,json=netTxBytes,proto3" json:"net_tx_bytes,omitempty"` // cumulative
+	// valid / unavailable; missing or unrecognized status is unknown to the server.
+	CpuStatus    string `protobuf:"bytes,12,opt,name=cpu_status,json=cpuStatus,proto3" json:"cpu_status,omitempty"`
+	MemoryStatus string `protobuf:"bytes,13,opt,name=memory_status,json=memoryStatus,proto3" json:"memory_status,omitempty"`
+	DiskStatus   string `protobuf:"bytes,14,opt,name=disk_status,json=diskStatus,proto3" json:"disk_status,omitempty"`
+	// Agent-calculated rates from stable per-interface monotonic samples.
+	NetworkStatus string  `protobuf:"bytes,15,opt,name=network_status,json=networkStatus,proto3" json:"network_status,omitempty"`
+	NetRxRate     float64 `protobuf:"fixed64,16,opt,name=net_rx_rate,json=netRxRate,proto3" json:"net_rx_rate,omitempty"`
+	NetTxRate     float64 `protobuf:"fixed64,17,opt,name=net_tx_rate,json=netTxRate,proto3" json:"net_tx_rate,omitempty"`
+	// Physical mounted partitions with inode and block IO rates.
 	DiskMounts    []*DiskPartitionMetrics `protobuf:"bytes,18,rep,name=disk_mounts,json=diskMounts,proto3" json:"disk_mounts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -421,633 +448,6 @@ func (x *Metrics) GetDiskMounts() []*DiskPartitionMetrics {
 	return nil
 }
 
-type RegisterRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	Host          *HostInfo              `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
-	CsrPem        []byte                 `protobuf:"bytes,3,opt,name=csr_pem,json=csrPem,proto3" json:"csr_pem,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RegisterRequest) Reset() {
-	*x = RegisterRequest{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RegisterRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RegisterRequest) ProtoMessage() {}
-
-func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RegisterRequest.ProtoReflect.Descriptor instead.
-func (*RegisterRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *RegisterRequest) GetToken() string {
-	if x != nil {
-		return x.Token
-	}
-	return ""
-}
-
-func (x *RegisterRequest) GetHost() *HostInfo {
-	if x != nil {
-		return x.Host
-	}
-	return nil
-}
-
-func (x *RegisterRequest) GetCsrPem() []byte {
-	if x != nil {
-		return x.CsrPem
-	}
-	return nil
-}
-
-type RegisterResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	AgentId         string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	Secret          string                 `protobuf:"bytes,2,opt,name=secret,proto3" json:"secret,omitempty"`
-	CaCertPem       []byte                 `protobuf:"bytes,3,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
-	ClientCertPem   []byte                 `protobuf:"bytes,4,opt,name=client_cert_pem,json=clientCertPem,proto3" json:"client_cert_pem,omitempty"`
-	CertNotAfter    int64                  `protobuf:"varint,5,opt,name=cert_not_after,json=certNotAfter,proto3" json:"cert_not_after,omitempty"`
-	CertFingerprint string                 `protobuf:"bytes,6,opt,name=cert_fingerprint,json=certFingerprint,proto3" json:"cert_fingerprint,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *RegisterResponse) Reset() {
-	*x = RegisterResponse{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RegisterResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RegisterResponse) ProtoMessage() {}
-
-func (x *RegisterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RegisterResponse.ProtoReflect.Descriptor instead.
-func (*RegisterResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *RegisterResponse) GetAgentId() string {
-	if x != nil {
-		return x.AgentId
-	}
-	return ""
-}
-
-func (x *RegisterResponse) GetSecret() string {
-	if x != nil {
-		return x.Secret
-	}
-	return ""
-}
-
-func (x *RegisterResponse) GetCaCertPem() []byte {
-	if x != nil {
-		return x.CaCertPem
-	}
-	return nil
-}
-
-func (x *RegisterResponse) GetClientCertPem() []byte {
-	if x != nil {
-		return x.ClientCertPem
-	}
-	return nil
-}
-
-func (x *RegisterResponse) GetCertNotAfter() int64 {
-	if x != nil {
-		return x.CertNotAfter
-	}
-	return 0
-}
-
-func (x *RegisterResponse) GetCertFingerprint() string {
-	if x != nil {
-		return x.CertFingerprint
-	}
-	return ""
-}
-
-type ConnectRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Payload:
-	//
-	//	*ConnectRequest_Hello
-	//	*ConnectRequest_Heartbeat
-	Payload       isConnectRequest_Payload `protobuf_oneof:"payload"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConnectRequest) Reset() {
-	*x = ConnectRequest{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConnectRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConnectRequest) ProtoMessage() {}
-
-func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConnectRequest.ProtoReflect.Descriptor instead.
-func (*ConnectRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *ConnectRequest) GetPayload() isConnectRequest_Payload {
-	if x != nil {
-		return x.Payload
-	}
-	return nil
-}
-
-func (x *ConnectRequest) GetHello() *Hello {
-	if x != nil {
-		if x, ok := x.Payload.(*ConnectRequest_Hello); ok {
-			return x.Hello
-		}
-	}
-	return nil
-}
-
-func (x *ConnectRequest) GetHeartbeat() *Heartbeat {
-	if x != nil {
-		if x, ok := x.Payload.(*ConnectRequest_Heartbeat); ok {
-			return x.Heartbeat
-		}
-	}
-	return nil
-}
-
-type isConnectRequest_Payload interface {
-	isConnectRequest_Payload()
-}
-
-type ConnectRequest_Hello struct {
-	Hello *Hello `protobuf:"bytes,1,opt,name=hello,proto3,oneof"`
-}
-
-type ConnectRequest_Heartbeat struct {
-	Heartbeat *Heartbeat `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
-}
-
-func (*ConnectRequest_Hello) isConnectRequest_Payload() {}
-
-func (*ConnectRequest_Heartbeat) isConnectRequest_Payload() {}
-
-type ConnectResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Payload:
-	//
-	//	*ConnectResponse_Welcome
-	Payload       isConnectResponse_Payload `protobuf_oneof:"payload"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConnectResponse) Reset() {
-	*x = ConnectResponse{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConnectResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConnectResponse) ProtoMessage() {}
-
-func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
-func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ConnectResponse) GetPayload() isConnectResponse_Payload {
-	if x != nil {
-		return x.Payload
-	}
-	return nil
-}
-
-func (x *ConnectResponse) GetWelcome() *Welcome {
-	if x != nil {
-		if x, ok := x.Payload.(*ConnectResponse_Welcome); ok {
-			return x.Welcome
-		}
-	}
-	return nil
-}
-
-func (x *ConnectResponse) GetRotateCert() *RotateCertNotice {
-	if x != nil {
-		if x, ok := x.Payload.(*ConnectResponse_RotateCert); ok {
-			return x.RotateCert
-		}
-	}
-	return nil
-}
-
-type isConnectResponse_Payload interface {
-	isConnectResponse_Payload()
-}
-
-type ConnectResponse_Welcome struct {
-	Welcome *Welcome `protobuf:"bytes,1,opt,name=welcome,proto3,oneof"`
-}
-
-type ConnectResponse_RotateCert struct {
-	RotateCert *RotateCertNotice `protobuf:"bytes,2,opt,name=rotate_cert,json=rotateCert,proto3,oneof"`
-}
-
-func (*ConnectResponse_Welcome) isConnectResponse_Payload() {}
-
-func (*ConnectResponse_RotateCert) isConnectResponse_Payload() {}
-
-type Hello struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Host          *HostInfo              `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Hello) Reset() {
-	*x = Hello{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Hello) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Hello) ProtoMessage() {}
-
-func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Hello.ProtoReflect.Descriptor instead.
-func (*Hello) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *Hello) GetHost() *HostInfo {
-	if x != nil {
-		return x.Host
-	}
-	return nil
-}
-
-type Heartbeat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Metrics       *Metrics               `protobuf:"bytes,1,opt,name=metrics,proto3" json:"metrics,omitempty"`
-	Timestamp     int64                  `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Heartbeat) Reset() {
-	*x = Heartbeat{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Heartbeat) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Heartbeat) ProtoMessage() {}
-
-func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
-func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *Heartbeat) GetMetrics() *Metrics {
-	if x != nil {
-		return x.Metrics
-	}
-	return nil
-}
-
-func (x *Heartbeat) GetTimestamp() int64 {
-	if x != nil {
-		return x.Timestamp
-	}
-	return 0
-}
-
-type Welcome struct {
-	state                    protoimpl.MessageState `protogen:"open.v1"`
-	ServerId                 string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	HeartbeatIntervalSeconds uint32                 `protobuf:"varint,2,opt,name=heartbeat_interval_seconds,json=heartbeatIntervalSeconds,proto3" json:"heartbeat_interval_seconds,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
-}
-
-func (x *Welcome) Reset() {
-	*x = Welcome{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Welcome) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Welcome) ProtoMessage() {}
-
-func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
-func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *Welcome) GetServerId() string {
-	if x != nil {
-		return x.ServerId
-	}
-	return ""
-}
-
-func (x *Welcome) GetHeartbeatIntervalSeconds() uint32 {
-	if x != nil {
-		return x.HeartbeatIntervalSeconds
-	}
-	return 0
-}
-
-type RotateCertificateRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	CsrPem             []byte                 `protobuf:"bytes,1,opt,name=csr_pem,json=csrPem,proto3" json:"csr_pem,omitempty"`
-	CurrentFingerprint string                 `protobuf:"bytes,2,opt,name=current_fingerprint,json=currentFingerprint,proto3" json:"current_fingerprint,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *RotateCertificateRequest) Reset() {
-	*x = RotateCertificateRequest{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RotateCertificateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RotateCertificateRequest) ProtoMessage() {}
-
-func (x *RotateCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RotateCertificateRequest.ProtoReflect.Descriptor instead.
-func (*RotateCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *RotateCertificateRequest) GetCsrPem() []byte {
-	if x != nil {
-		return x.CsrPem
-	}
-	return nil
-}
-
-func (x *RotateCertificateRequest) GetCurrentFingerprint() string {
-	if x != nil {
-		return x.CurrentFingerprint
-	}
-	return ""
-}
-
-type RotateCertificateResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	CaCertPem       []byte                 `protobuf:"bytes,1,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
-	ClientCertPem   []byte                 `protobuf:"bytes,2,opt,name=client_cert_pem,json=clientCertPem,proto3" json:"client_cert_pem,omitempty"`
-	CertNotAfter    int64                  `protobuf:"varint,3,opt,name=cert_not_after,json=certNotAfter,proto3" json:"cert_not_after,omitempty"`
-	CertFingerprint string                 `protobuf:"bytes,4,opt,name=cert_fingerprint,json=certFingerprint,proto3" json:"cert_fingerprint,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *RotateCertificateResponse) Reset() {
-	*x = RotateCertificateResponse{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RotateCertificateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RotateCertificateResponse) ProtoMessage() {}
-
-func (x *RotateCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RotateCertificateResponse.ProtoReflect.Descriptor instead.
-func (*RotateCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *RotateCertificateResponse) GetCaCertPem() []byte {
-	if x != nil {
-		return x.CaCertPem
-	}
-	return nil
-}
-
-func (x *RotateCertificateResponse) GetClientCertPem() []byte {
-	if x != nil {
-		return x.ClientCertPem
-	}
-	return nil
-}
-
-func (x *RotateCertificateResponse) GetCertNotAfter() int64 {
-	if x != nil {
-		return x.CertNotAfter
-	}
-	return 0
-}
-
-func (x *RotateCertificateResponse) GetCertFingerprint() string {
-	if x != nil {
-		return x.CertFingerprint
-	}
-	return ""
-}
-
-type RotateCertNotice struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
-	DeadlineUnix  int64                  `protobuf:"varint,2,opt,name=deadline_unix,json=deadlineUnix,proto3" json:"deadline_unix,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RotateCertNotice) Reset() {
-	*x = RotateCertNotice{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RotateCertNotice) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RotateCertNotice) ProtoMessage() {}
-
-func (x *RotateCertNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RotateCertNotice.ProtoReflect.Descriptor instead.
-func (*RotateCertNotice) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *RotateCertNotice) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *RotateCertNotice) GetDeadlineUnix() int64 {
-	if x != nil {
-		return x.DeadlineUnix
-	}
-	return 0
-}
-
 type DiskPartitionMetrics struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	MountPoint     string                 `protobuf:"bytes,1,opt,name=mount_point,json=mountPoint,proto3" json:"mount_point,omitempty"`
@@ -1067,7 +467,7 @@ type DiskPartitionMetrics struct {
 
 func (x *DiskPartitionMetrics) Reset() {
 	*x = DiskPartitionMetrics{}
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +479,7 @@ func (x *DiskPartitionMetrics) String() string {
 func (*DiskPartitionMetrics) ProtoMessage() {}
 
 func (x *DiskPartitionMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_opshub_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +492,7 @@ func (x *DiskPartitionMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskPartitionMetrics.ProtoReflect.Descriptor instead.
 func (*DiskPartitionMetrics) Descriptor() ([]byte, []int) {
-	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *DiskPartitionMetrics) GetMountPoint() string {
@@ -1172,9 +572,760 @@ func (x *DiskPartitionMetrics) GetWriteIops() float64 {
 	return 0
 }
 
+type RegisterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	Host          *HostInfo              `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	CsrPem        []byte                 `protobuf:"bytes,3,opt,name=csr_pem,json=csrPem,proto3" json:"csr_pem,omitempty"` // Ed25519 PKCS#10 CSR generated locally on the host
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterRequest) Reset() {
+	*x = RegisterRequest{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterRequest) ProtoMessage() {}
+
+func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterRequest.ProtoReflect.Descriptor instead.
+func (*RegisterRequest) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RegisterRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *RegisterRequest) GetHost() *HostInfo {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
+func (x *RegisterRequest) GetCsrPem() []byte {
+	if x != nil {
+		return x.CsrPem
+	}
+	return nil
+}
+
+type RegisterResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	AgentId         string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Secret          string                 `protobuf:"bytes,2,opt,name=secret,proto3" json:"secret,omitempty"`
+	CaCertPem       []byte                 `protobuf:"bytes,3,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
+	ClientCertPem   []byte                 `protobuf:"bytes,4,opt,name=client_cert_pem,json=clientCertPem,proto3" json:"client_cert_pem,omitempty"`
+	CertNotAfter    int64                  `protobuf:"varint,5,opt,name=cert_not_after,json=certNotAfter,proto3" json:"cert_not_after,omitempty"`
+	CertFingerprint string                 `protobuf:"bytes,6,opt,name=cert_fingerprint,json=certFingerprint,proto3" json:"cert_fingerprint,omitempty"` // Lowercase hex SHA-256 of leaf DER
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RegisterResponse) Reset() {
+	*x = RegisterResponse{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterResponse) ProtoMessage() {}
+
+func (x *RegisterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterResponse.ProtoReflect.Descriptor instead.
+func (*RegisterResponse) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RegisterResponse) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *RegisterResponse) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+func (x *RegisterResponse) GetCaCertPem() []byte {
+	if x != nil {
+		return x.CaCertPem
+	}
+	return nil
+}
+
+func (x *RegisterResponse) GetClientCertPem() []byte {
+	if x != nil {
+		return x.ClientCertPem
+	}
+	return nil
+}
+
+func (x *RegisterResponse) GetCertNotAfter() int64 {
+	if x != nil {
+		return x.CertNotAfter
+	}
+	return 0
+}
+
+func (x *RegisterResponse) GetCertFingerprint() string {
+	if x != nil {
+		return x.CertFingerprint
+	}
+	return ""
+}
+
+type RotateCertificateRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	CsrPem             []byte                 `protobuf:"bytes,1,opt,name=csr_pem,json=csrPem,proto3" json:"csr_pem,omitempty"`
+	CurrentFingerprint string                 `protobuf:"bytes,2,opt,name=current_fingerprint,json=currentFingerprint,proto3" json:"current_fingerprint,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *RotateCertificateRequest) Reset() {
+	*x = RotateCertificateRequest{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateCertificateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateCertificateRequest) ProtoMessage() {}
+
+func (x *RotateCertificateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateCertificateRequest.ProtoReflect.Descriptor instead.
+func (*RotateCertificateRequest) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RotateCertificateRequest) GetCsrPem() []byte {
+	if x != nil {
+		return x.CsrPem
+	}
+	return nil
+}
+
+func (x *RotateCertificateRequest) GetCurrentFingerprint() string {
+	if x != nil {
+		return x.CurrentFingerprint
+	}
+	return ""
+}
+
+type RotateCertificateResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CaCertPem       []byte                 `protobuf:"bytes,1,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
+	ClientCertPem   []byte                 `protobuf:"bytes,2,opt,name=client_cert_pem,json=clientCertPem,proto3" json:"client_cert_pem,omitempty"`
+	CertNotAfter    int64                  `protobuf:"varint,3,opt,name=cert_not_after,json=certNotAfter,proto3" json:"cert_not_after,omitempty"`
+	CertFingerprint string                 `protobuf:"bytes,4,opt,name=cert_fingerprint,json=certFingerprint,proto3" json:"cert_fingerprint,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RotateCertificateResponse) Reset() {
+	*x = RotateCertificateResponse{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateCertificateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateCertificateResponse) ProtoMessage() {}
+
+func (x *RotateCertificateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateCertificateResponse.ProtoReflect.Descriptor instead.
+func (*RotateCertificateResponse) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RotateCertificateResponse) GetCaCertPem() []byte {
+	if x != nil {
+		return x.CaCertPem
+	}
+	return nil
+}
+
+func (x *RotateCertificateResponse) GetClientCertPem() []byte {
+	if x != nil {
+		return x.ClientCertPem
+	}
+	return nil
+}
+
+func (x *RotateCertificateResponse) GetCertNotAfter() int64 {
+	if x != nil {
+		return x.CertNotAfter
+	}
+	return 0
+}
+
+func (x *RotateCertificateResponse) GetCertFingerprint() string {
+	if x != nil {
+		return x.CertFingerprint
+	}
+	return ""
+}
+
+// ConnectRequest is a message from agent to server.
+type ConnectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Payload:
+	//
+	//	*ConnectRequest_Hello
+	//	*ConnectRequest_Heartbeat
+	Payload       isConnectRequest_Payload `protobuf_oneof:"payload"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectRequest) Reset() {
+	*x = ConnectRequest{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectRequest) ProtoMessage() {}
+
+func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectRequest.ProtoReflect.Descriptor instead.
+func (*ConnectRequest) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ConnectRequest) GetPayload() isConnectRequest_Payload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetHello() *Hello {
+	if x != nil {
+		if x, ok := x.Payload.(*ConnectRequest_Hello); ok {
+			return x.Hello
+		}
+	}
+	return nil
+}
+
+func (x *ConnectRequest) GetHeartbeat() *Heartbeat {
+	if x != nil {
+		if x, ok := x.Payload.(*ConnectRequest_Heartbeat); ok {
+			return x.Heartbeat
+		}
+	}
+	return nil
+}
+
+type isConnectRequest_Payload interface {
+	isConnectRequest_Payload()
+}
+
+type ConnectRequest_Hello struct {
+	Hello *Hello `protobuf:"bytes,1,opt,name=hello,proto3,oneof"`
+}
+
+type ConnectRequest_Heartbeat struct {
+	Heartbeat *Heartbeat `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
+}
+
+func (*ConnectRequest_Hello) isConnectRequest_Payload() {}
+
+func (*ConnectRequest_Heartbeat) isConnectRequest_Payload() {}
+
+// ConnectResponse is a message from server to agent.
+type ConnectResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Payload:
+	//
+	//	*ConnectResponse_Welcome
+	//	*ConnectResponse_RotateCert
+	Payload       isConnectResponse_Payload `protobuf_oneof:"payload"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectResponse) Reset() {
+	*x = ConnectResponse{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectResponse) ProtoMessage() {}
+
+func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
+func (*ConnectResponse) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ConnectResponse) GetPayload() isConnectResponse_Payload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetWelcome() *Welcome {
+	if x != nil {
+		if x, ok := x.Payload.(*ConnectResponse_Welcome); ok {
+			return x.Welcome
+		}
+	}
+	return nil
+}
+
+func (x *ConnectResponse) GetRotateCert() *RotateCertNotice {
+	if x != nil {
+		if x, ok := x.Payload.(*ConnectResponse_RotateCert); ok {
+			return x.RotateCert
+		}
+	}
+	return nil
+}
+
+type isConnectResponse_Payload interface {
+	isConnectResponse_Payload()
+}
+
+type ConnectResponse_Welcome struct {
+	Welcome *Welcome `protobuf:"bytes,1,opt,name=welcome,proto3,oneof"`
+}
+
+type ConnectResponse_RotateCert struct {
+	RotateCert *RotateCertNotice `protobuf:"bytes,2,opt,name=rotate_cert,json=rotateCert,proto3,oneof"`
+}
+
+func (*ConnectResponse_Welcome) isConnectResponse_Payload() {}
+
+func (*ConnectResponse_RotateCert) isConnectResponse_Payload() {}
+
+type RotateCertNotice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	DeadlineUnix  int64                  `protobuf:"varint,2,opt,name=deadline_unix,json=deadlineUnix,proto3" json:"deadline_unix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RotateCertNotice) Reset() {
+	*x = RotateCertNotice{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateCertNotice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateCertNotice) ProtoMessage() {}
+
+func (x *RotateCertNotice) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateCertNotice.ProtoReflect.Descriptor instead.
+func (*RotateCertNotice) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RotateCertNotice) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RotateCertNotice) GetDeadlineUnix() int64 {
+	if x != nil {
+		return x.DeadlineUnix
+	}
+	return 0
+}
+
+type Hello struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Host          *HostInfo              `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Hello) Reset() {
+	*x = Hello{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Hello) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Hello) ProtoMessage() {}
+
+func (x *Hello) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Hello.ProtoReflect.Descriptor instead.
+func (*Hello) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Hello) GetHost() *HostInfo {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
+type Heartbeat struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Metrics       *Metrics               `protobuf:"bytes,1,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	Timestamp     int64                  `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"` // unix milliseconds
+	Host          *HostInfo              `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Heartbeat) Reset() {
+	*x = Heartbeat{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Heartbeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Heartbeat) ProtoMessage() {}
+
+func (x *Heartbeat) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
+func (*Heartbeat) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Heartbeat) GetMetrics() *Metrics {
+	if x != nil {
+		return x.Metrics
+	}
+	return nil
+}
+
+func (x *Heartbeat) GetTimestamp() int64 {
+	if x != nil {
+		return x.Timestamp
+	}
+	return 0
+}
+
+func (x *Heartbeat) GetHost() *HostInfo {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
+type Welcome struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId                 string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	HeartbeatIntervalSeconds uint32                 `protobuf:"varint,2,opt,name=heartbeat_interval_seconds,json=heartbeatIntervalSeconds,proto3" json:"heartbeat_interval_seconds,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *Welcome) Reset() {
+	*x = Welcome{}
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Welcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Welcome) ProtoMessage() {}
+
+func (x *Welcome) ProtoReflect() protoreflect.Message {
+	mi := &file_opshub_agent_v1_agent_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
+func (*Welcome) Descriptor() ([]byte, []int) {
+	return file_opshub_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Welcome) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *Welcome) GetHeartbeatIntervalSeconds() uint32 {
+	if x != nil {
+		return x.HeartbeatIntervalSeconds
+	}
+	return 0
+}
+
 var File_opshub_agent_v1_agent_proto protoreflect.FileDescriptor
 
-const file_opshub_agent_v1_agent_proto_rawDesc = "\n\x1bopshub/agent/v1/agent.proto\x12\x0fopshub.agent.v1\"#\n\rTunnelRequest\x12\x12\n\x04data\x18\x01 \x01(\fR\x04data\"$\n\x0eTunnelResponse\x12\x12\n\x04data\x18\x01 \x01(\fR\x04data\"\xf3\x02\n\bHostInfo\x12\x1a\n\bhostname\x18\x01 \x01(\tR\bhostname\x12\x0e\n\x02os\x18\x02 \x01(\tR\x02os\x12\x1a\n\bplatform\x18\x03 \x01(\tR\bplatform\x12)\n\x10platform_version\x18\x04 \x01(\tR\x0fplatformVersion\x12%\n\x0ekernel_version\x18\x05 \x01(\tR\rkernelVersion\x12\x12\n\x04arch\x18\x06 \x01(\tR\x04arch\x12\x1b\n\tcpu_cores\x18\a \x01(\rR\bcpuCores\x12\x1b\n\tmem_total\x18\b \x01(\x04R\bmemTotal\x12\x19\n\bip_addrs\x18\t \x03(\tR\aipAddrs\x12#\n\ragent_version\x18\n \x01(\tR\fagentVersion\x12\x1b\n\tboot_time\x18\v \x01(\x03R\bbootTime\x12\"\n\fcapabilities\x18\f \x03(\tR\fcapabilities\"\xd2\x04\n\aMetrics\x12\x1f\n\vcpu_percent\x18\x01 \x01(\x01R\ncpuPercent\x12\x19\n\bmem_used\x18\x02 \x01(\x04R\amemUsed\x12\x1b\n\tmem_total\x18\x03 \x01(\x04R\bmemTotal\x12\x1b\n\tdisk_used\x18\x04 \x01(\x04R\bdiskUsed\x12\x1d\n\ndisk_total\x18\x05 \x01(\x04R\tdiskTotal\x12\x14\n\x05load1\x18\x06 \x01(\x01R\x05load1\x12\x14\n\x05load5\x18\a \x01(\x01R\x05load5\x12\x16\n\x06load15\x18\b \x01(\x01R\x06load15\x12\x16\n\x06uptime\x18\t \x01(\x04R\x06uptime\x12 \n\fnet_rx_bytes\x18\n \x01(\x04R\nnetRxBytes\x12 \n\fnet_tx_bytes\x18\v \x01(\x04R\nnetTxBytes\x12\x1d\n\ncpu_status\x18\f \x01(\tR\tcpuStatus\x12#\n\rmemory_status\x18\r \x01(\tR\fmemoryStatus\x12\x1f\n\vdisk_status\x18\x0e \x01(\tR\ndiskStatus\x12%\n\x0enetwork_status\x18\x0f \x01(\tR\rnetworkStatus\x12\x1e\n\vnet_rx_rate\x18\x10 \x01(\x01R\tnetRxRate\x12\x1e\n\vnet_tx_rate\x18\x11 \x01(\x01R\tnetTxRate\x12F\n\vdisk_mounts\x18\x12 \x03(\v2%.opshub.agent.v1.DiskPartitionMetricsR\ndiskMounts\"o\n\x0fRegisterRequest\x12\x14\n\x05token\x18\x01 \x01(\tR\x05token\x12-\n\x04host\x18\x02 \x01(\v2\x19.opshub.agent.v1.HostInfoR\x04host\x12\x17\n\acsr_pem\x18\x03 \x01(\fR\x06csrPem\"\xde\x01\n\x10RegisterResponse\x12\x19\n\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n\x06secret\x18\x02 \x01(\tR\x06secret\x12\x1e\n\vca_cert_pem\x18\x03 \x01(\fR\tcaCertPem\x12&\n\x0fclient_cert_pem\x18\x04 \x01(\fR\rclientCertPem\x12$\n\x0ecert_not_after\x18\x05 \x01(\x03R\fcertNotAfter\x12)\n\x10cert_fingerprint\x18\x06 \x01(\tR\x0fcertFingerprint\"\x87\x01\n\x0eConnectRequest\x12.\n\x05hello\x18\x01 \x01(\v2\x16.opshub.agent.v1.HelloH\x00R\x05hello\x12:\n\theartbeat\x18\x02 \x01(\v2\x1a.opshub.agent.v1.HeartbeatH\x00R\theartbeatB\t\n\apayload\"\x98\x01\n\x0fConnectResponse\x124\n\awelcome\x18\x01 \x01(\v2\x18.opshub.agent.v1.WelcomeH\x00R\awelcome\x12D\n\vrotate_cert\x18\x02 \x01(\v2!.opshub.agent.v1.RotateCertNoticeH\x00R\nrotateCertB\t\n\apayload\"6\n\x05Hello\x12-\n\x04host\x18\x01 \x01(\v2\x19.opshub.agent.v1.HostInfoR\x04host\"]\n\tHeartbeat\x122\n\ametrics\x18\x01 \x01(\v2\x18.opshub.agent.v1.MetricsR\ametrics\x12\x1c\n\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\"d\n\aWelcome\x12\x1b\n\tserver_id\x18\x01 \x01(\tR\bserverId\x12<\n\x1aheartbeat_interval_seconds\x18\x02 \x01(\rR\x18heartbeatIntervalSeconds\"d\n\x18RotateCertificateRequest\x12\x17\n\acsr_pem\x18\x01 \x01(\fR\x06csrPem\x12/\n\x13current_fingerprint\x18\x02 \x01(\tR\x12currentFingerprint\"\xb4\x01\n\x19RotateCertificateResponse\x12\x1e\n\vca_cert_pem\x18\x01 \x01(\fR\tcaCertPem\x12&\n\x0fclient_cert_pem\x18\x02 \x01(\fR\rclientCertPem\x12$\n\x0ecert_not_after\x18\x03 \x01(\x03R\fcertNotAfter\x12)\n\x10cert_fingerprint\x18\x04 \x01(\tR\x0fcertFingerprint\"O\n\x10RotateCertNotice\x12\x16\n\x06reason\x18\x01 \x01(\tR\x06reason\x12#\n\rdeadline_unix\x18\x02 \x01(\x03R\fdeadlineUnix\"\xfa\x02\n\x14DiskPartitionMetrics\x12\x1f\n\vmount_point\x18\x01 \x01(\tR\nmountPoint\x12\x16\n\x06device\x18\x02 \x01(\tR\x06device\x12\x17\n\afs_type\x18\x03 \x01(\tR\x06fsType\x12\x1f\n\vtotal_bytes\x18\x04 \x01(\x04R\ntotalBytes\x12\x1d\n\nused_bytes\x18\x05 \x01(\x04R\tusedBytes\x12!\n\finodes_total\x18\x06 \x01(\x04R\vinodesTotal\x12\x1f\n\vinodes_used\x18\a \x01(\x04R\ninodesUsed\x12&\n\x0fread_bytes_rate\x18\b \x01(\x01R\rreadBytesRate\x12(\n\x10write_bytes_rate\x18\t \x01(\x01R\x0ewriteBytesRate\x12\x1b\n\tread_iops\x18\n \x01(\x01R\breadIops\x12\x1d\n\nwrite_iops\x18\v \x01(\x01R\twriteIops2\xec\x02\n\fAgentService\x12O\n\bRegister\x12 .opshub.agent.v1.RegisterRequest\x1a!.opshub.agent.v1.RegisterResponse\x12P\n\aConnect\x12\x1f.opshub.agent.v1.ConnectRequest\x1a .opshub.agent.v1.ConnectResponse(\x010\x01\x12M\n\x06Tunnel\x12\x1e.opshub.agent.v1.TunnelRequest\x1a\x1f.opshub.agent.v1.TunnelResponse(\x010\x01\x12j\n\x11RotateCertificate\x12).opshub.agent.v1.RotateCertificateRequest\x1a*.opshub.agent.v1.RotateCertificateResponseB$Z\"opshub/gen/opshub/agent/v1;agentv1b\x06proto3"
+const file_opshub_agent_v1_agent_proto_rawDesc = "" +
+	"\n" +
+	"\x1bopshub/agent/v1/agent.proto\x12\x0fopshub.agent.v1\"#\n" +
+	"\rTunnelRequest\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"$\n" +
+	"\x0eTunnelResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"\xd1\x03\n" +
+	"\bHostInfo\x12\x1a\n" +
+	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x0e\n" +
+	"\x02os\x18\x02 \x01(\tR\x02os\x12\x1a\n" +
+	"\bplatform\x18\x03 \x01(\tR\bplatform\x12)\n" +
+	"\x10platform_version\x18\x04 \x01(\tR\x0fplatformVersion\x12%\n" +
+	"\x0ekernel_version\x18\x05 \x01(\tR\rkernelVersion\x12\x12\n" +
+	"\x04arch\x18\x06 \x01(\tR\x04arch\x12\x1b\n" +
+	"\tcpu_cores\x18\a \x01(\rR\bcpuCores\x12\x1b\n" +
+	"\tmem_total\x18\b \x01(\x04R\bmemTotal\x12\x19\n" +
+	"\bip_addrs\x18\t \x03(\tR\aipAddrs\x12#\n" +
+	"\ragent_version\x18\n" +
+	" \x01(\tR\fagentVersion\x12\x1b\n" +
+	"\tboot_time\x18\v \x01(\x03R\bbootTime\x12\"\n" +
+	"\fcapabilities\x18\f \x03(\tR\fcapabilities\x12\x1b\n" +
+	"\tpublic_ip\x18\r \x01(\tR\bpublicIp\x12(\n" +
+	"\x10public_ip_source\x18\x0e \x01(\tR\x0epublicIpSource\x12\x15\n" +
+	"\x06lan_ip\x18\x0f \x01(\tR\x05lanIp\"\xd2\x04\n" +
+	"\aMetrics\x12\x1f\n" +
+	"\vcpu_percent\x18\x01 \x01(\x01R\n" +
+	"cpuPercent\x12\x19\n" +
+	"\bmem_used\x18\x02 \x01(\x04R\amemUsed\x12\x1b\n" +
+	"\tmem_total\x18\x03 \x01(\x04R\bmemTotal\x12\x1b\n" +
+	"\tdisk_used\x18\x04 \x01(\x04R\bdiskUsed\x12\x1d\n" +
+	"\n" +
+	"disk_total\x18\x05 \x01(\x04R\tdiskTotal\x12\x14\n" +
+	"\x05load1\x18\x06 \x01(\x01R\x05load1\x12\x14\n" +
+	"\x05load5\x18\a \x01(\x01R\x05load5\x12\x16\n" +
+	"\x06load15\x18\b \x01(\x01R\x06load15\x12\x16\n" +
+	"\x06uptime\x18\t \x01(\x04R\x06uptime\x12 \n" +
+	"\fnet_rx_bytes\x18\n" +
+	" \x01(\x04R\n" +
+	"netRxBytes\x12 \n" +
+	"\fnet_tx_bytes\x18\v \x01(\x04R\n" +
+	"netTxBytes\x12\x1d\n" +
+	"\n" +
+	"cpu_status\x18\f \x01(\tR\tcpuStatus\x12#\n" +
+	"\rmemory_status\x18\r \x01(\tR\fmemoryStatus\x12\x1f\n" +
+	"\vdisk_status\x18\x0e \x01(\tR\n" +
+	"diskStatus\x12%\n" +
+	"\x0enetwork_status\x18\x0f \x01(\tR\rnetworkStatus\x12\x1e\n" +
+	"\vnet_rx_rate\x18\x10 \x01(\x01R\tnetRxRate\x12\x1e\n" +
+	"\vnet_tx_rate\x18\x11 \x01(\x01R\tnetTxRate\x12F\n" +
+	"\vdisk_mounts\x18\x12 \x03(\v2%.opshub.agent.v1.DiskPartitionMetricsR\n" +
+	"diskMounts\"\xfa\x02\n" +
+	"\x14DiskPartitionMetrics\x12\x1f\n" +
+	"\vmount_point\x18\x01 \x01(\tR\n" +
+	"mountPoint\x12\x16\n" +
+	"\x06device\x18\x02 \x01(\tR\x06device\x12\x17\n" +
+	"\afs_type\x18\x03 \x01(\tR\x06fsType\x12\x1f\n" +
+	"\vtotal_bytes\x18\x04 \x01(\x04R\n" +
+	"totalBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x05 \x01(\x04R\tusedBytes\x12!\n" +
+	"\finodes_total\x18\x06 \x01(\x04R\vinodesTotal\x12\x1f\n" +
+	"\vinodes_used\x18\a \x01(\x04R\n" +
+	"inodesUsed\x12&\n" +
+	"\x0fread_bytes_rate\x18\b \x01(\x01R\rreadBytesRate\x12(\n" +
+	"\x10write_bytes_rate\x18\t \x01(\x01R\x0ewriteBytesRate\x12\x1b\n" +
+	"\tread_iops\x18\n" +
+	" \x01(\x01R\breadIops\x12\x1d\n" +
+	"\n" +
+	"write_iops\x18\v \x01(\x01R\twriteIops\"o\n" +
+	"\x0fRegisterRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12-\n" +
+	"\x04host\x18\x02 \x01(\v2\x19.opshub.agent.v1.HostInfoR\x04host\x12\x17\n" +
+	"\acsr_pem\x18\x03 \x01(\fR\x06csrPem\"\xde\x01\n" +
+	"\x10RegisterResponse\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x16\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\x12\x1e\n" +
+	"\vca_cert_pem\x18\x03 \x01(\fR\tcaCertPem\x12&\n" +
+	"\x0fclient_cert_pem\x18\x04 \x01(\fR\rclientCertPem\x12$\n" +
+	"\x0ecert_not_after\x18\x05 \x01(\x03R\fcertNotAfter\x12)\n" +
+	"\x10cert_fingerprint\x18\x06 \x01(\tR\x0fcertFingerprint\"d\n" +
+	"\x18RotateCertificateRequest\x12\x17\n" +
+	"\acsr_pem\x18\x01 \x01(\fR\x06csrPem\x12/\n" +
+	"\x13current_fingerprint\x18\x02 \x01(\tR\x12currentFingerprint\"\xb4\x01\n" +
+	"\x19RotateCertificateResponse\x12\x1e\n" +
+	"\vca_cert_pem\x18\x01 \x01(\fR\tcaCertPem\x12&\n" +
+	"\x0fclient_cert_pem\x18\x02 \x01(\fR\rclientCertPem\x12$\n" +
+	"\x0ecert_not_after\x18\x03 \x01(\x03R\fcertNotAfter\x12)\n" +
+	"\x10cert_fingerprint\x18\x04 \x01(\tR\x0fcertFingerprint\"\x87\x01\n" +
+	"\x0eConnectRequest\x12.\n" +
+	"\x05hello\x18\x01 \x01(\v2\x16.opshub.agent.v1.HelloH\x00R\x05hello\x12:\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x1a.opshub.agent.v1.HeartbeatH\x00R\theartbeatB\t\n" +
+	"\apayload\"\x98\x01\n" +
+	"\x0fConnectResponse\x124\n" +
+	"\awelcome\x18\x01 \x01(\v2\x18.opshub.agent.v1.WelcomeH\x00R\awelcome\x12D\n" +
+	"\vrotate_cert\x18\x02 \x01(\v2!.opshub.agent.v1.RotateCertNoticeH\x00R\n" +
+	"rotateCertB\t\n" +
+	"\apayload\"O\n" +
+	"\x10RotateCertNotice\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12#\n" +
+	"\rdeadline_unix\x18\x02 \x01(\x03R\fdeadlineUnix\"6\n" +
+	"\x05Hello\x12-\n" +
+	"\x04host\x18\x01 \x01(\v2\x19.opshub.agent.v1.HostInfoR\x04host\"\x8c\x01\n" +
+	"\tHeartbeat\x122\n" +
+	"\ametrics\x18\x01 \x01(\v2\x18.opshub.agent.v1.MetricsR\ametrics\x12\x1c\n" +
+	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12-\n" +
+	"\x04host\x18\x03 \x01(\v2\x19.opshub.agent.v1.HostInfoR\x04host\"d\n" +
+	"\aWelcome\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12<\n" +
+	"\x1aheartbeat_interval_seconds\x18\x02 \x01(\rR\x18heartbeatIntervalSeconds2\xec\x02\n" +
+	"\fAgentService\x12O\n" +
+	"\bRegister\x12 .opshub.agent.v1.RegisterRequest\x1a!.opshub.agent.v1.RegisterResponse\x12P\n" +
+	"\aConnect\x12\x1f.opshub.agent.v1.ConnectRequest\x1a .opshub.agent.v1.ConnectResponse(\x010\x01\x12M\n" +
+	"\x06Tunnel\x12\x1e.opshub.agent.v1.TunnelRequest\x1a\x1f.opshub.agent.v1.TunnelResponse(\x010\x01\x12j\n" +
+	"\x11RotateCertificate\x12).opshub.agent.v1.RotateCertificateRequest\x1a*.opshub.agent.v1.RotateCertificateResponseB$Z\"opshub/gen/opshub/agent/v1;agentv1b\x06proto3"
 
 var (
 	file_opshub_agent_v1_agent_proto_rawDescOnce sync.Once
@@ -1194,40 +1345,41 @@ var file_opshub_agent_v1_agent_proto_goTypes = []any{
 	(*TunnelResponse)(nil),            // 1: opshub.agent.v1.TunnelResponse
 	(*HostInfo)(nil),                  // 2: opshub.agent.v1.HostInfo
 	(*Metrics)(nil),                   // 3: opshub.agent.v1.Metrics
-	(*RegisterRequest)(nil),           // 4: opshub.agent.v1.RegisterRequest
-	(*RegisterResponse)(nil),          // 5: opshub.agent.v1.RegisterResponse
-	(*ConnectRequest)(nil),            // 6: opshub.agent.v1.ConnectRequest
-	(*ConnectResponse)(nil),           // 7: opshub.agent.v1.ConnectResponse
-	(*Hello)(nil),                     // 8: opshub.agent.v1.Hello
-	(*Heartbeat)(nil),                 // 9: opshub.agent.v1.Heartbeat
-	(*Welcome)(nil),                   // 10: opshub.agent.v1.Welcome
-	(*RotateCertificateRequest)(nil),  // 11: opshub.agent.v1.RotateCertificateRequest
-	(*RotateCertificateResponse)(nil), // 12: opshub.agent.v1.RotateCertificateResponse
-	(*RotateCertNotice)(nil),          // 13: opshub.agent.v1.RotateCertNotice
-	(*DiskPartitionMetrics)(nil),      // 14: opshub.agent.v1.DiskPartitionMetrics
+	(*DiskPartitionMetrics)(nil),      // 4: opshub.agent.v1.DiskPartitionMetrics
+	(*RegisterRequest)(nil),           // 5: opshub.agent.v1.RegisterRequest
+	(*RegisterResponse)(nil),          // 6: opshub.agent.v1.RegisterResponse
+	(*RotateCertificateRequest)(nil),  // 7: opshub.agent.v1.RotateCertificateRequest
+	(*RotateCertificateResponse)(nil), // 8: opshub.agent.v1.RotateCertificateResponse
+	(*ConnectRequest)(nil),            // 9: opshub.agent.v1.ConnectRequest
+	(*ConnectResponse)(nil),           // 10: opshub.agent.v1.ConnectResponse
+	(*RotateCertNotice)(nil),          // 11: opshub.agent.v1.RotateCertNotice
+	(*Hello)(nil),                     // 12: opshub.agent.v1.Hello
+	(*Heartbeat)(nil),                 // 13: opshub.agent.v1.Heartbeat
+	(*Welcome)(nil),                   // 14: opshub.agent.v1.Welcome
 }
 var file_opshub_agent_v1_agent_proto_depIdxs = []int32{
-	14, // 0: opshub.agent.v1.Metrics.disk_mounts:type_name -> opshub.agent.v1.DiskPartitionMetrics
+	4,  // 0: opshub.agent.v1.Metrics.disk_mounts:type_name -> opshub.agent.v1.DiskPartitionMetrics
 	2,  // 1: opshub.agent.v1.RegisterRequest.host:type_name -> opshub.agent.v1.HostInfo
-	8,  // 2: opshub.agent.v1.ConnectRequest.hello:type_name -> opshub.agent.v1.Hello
-	9,  // 3: opshub.agent.v1.ConnectRequest.heartbeat:type_name -> opshub.agent.v1.Heartbeat
-	10, // 4: opshub.agent.v1.ConnectResponse.welcome:type_name -> opshub.agent.v1.Welcome
-	13, // 5: opshub.agent.v1.ConnectResponse.rotate_cert:type_name -> opshub.agent.v1.RotateCertNotice
+	12, // 2: opshub.agent.v1.ConnectRequest.hello:type_name -> opshub.agent.v1.Hello
+	13, // 3: opshub.agent.v1.ConnectRequest.heartbeat:type_name -> opshub.agent.v1.Heartbeat
+	14, // 4: opshub.agent.v1.ConnectResponse.welcome:type_name -> opshub.agent.v1.Welcome
+	11, // 5: opshub.agent.v1.ConnectResponse.rotate_cert:type_name -> opshub.agent.v1.RotateCertNotice
 	2,  // 6: opshub.agent.v1.Hello.host:type_name -> opshub.agent.v1.HostInfo
 	3,  // 7: opshub.agent.v1.Heartbeat.metrics:type_name -> opshub.agent.v1.Metrics
-	4,  // 8: opshub.agent.v1.AgentService.Register:input_type -> opshub.agent.v1.RegisterRequest
-	6,  // 9: opshub.agent.v1.AgentService.Connect:input_type -> opshub.agent.v1.ConnectRequest
-	0,  // 10: opshub.agent.v1.AgentService.Tunnel:input_type -> opshub.agent.v1.TunnelRequest
-	11, // 11: opshub.agent.v1.AgentService.RotateCertificate:input_type -> opshub.agent.v1.RotateCertificateRequest
-	5,  // 12: opshub.agent.v1.AgentService.Register:output_type -> opshub.agent.v1.RegisterResponse
-	7,  // 13: opshub.agent.v1.AgentService.Connect:output_type -> opshub.agent.v1.ConnectResponse
-	1,  // 14: opshub.agent.v1.AgentService.Tunnel:output_type -> opshub.agent.v1.TunnelResponse
-	12, // 15: opshub.agent.v1.AgentService.RotateCertificate:output_type -> opshub.agent.v1.RotateCertificateResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	2,  // 8: opshub.agent.v1.Heartbeat.host:type_name -> opshub.agent.v1.HostInfo
+	5,  // 9: opshub.agent.v1.AgentService.Register:input_type -> opshub.agent.v1.RegisterRequest
+	9,  // 10: opshub.agent.v1.AgentService.Connect:input_type -> opshub.agent.v1.ConnectRequest
+	0,  // 11: opshub.agent.v1.AgentService.Tunnel:input_type -> opshub.agent.v1.TunnelRequest
+	7,  // 12: opshub.agent.v1.AgentService.RotateCertificate:input_type -> opshub.agent.v1.RotateCertificateRequest
+	6,  // 13: opshub.agent.v1.AgentService.Register:output_type -> opshub.agent.v1.RegisterResponse
+	10, // 14: opshub.agent.v1.AgentService.Connect:output_type -> opshub.agent.v1.ConnectResponse
+	1,  // 15: opshub.agent.v1.AgentService.Tunnel:output_type -> opshub.agent.v1.TunnelResponse
+	8,  // 16: opshub.agent.v1.AgentService.RotateCertificate:output_type -> opshub.agent.v1.RotateCertificateResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_opshub_agent_v1_agent_proto_init() }
@@ -1235,11 +1387,11 @@ func file_opshub_agent_v1_agent_proto_init() {
 	if File_opshub_agent_v1_agent_proto != nil {
 		return
 	}
-	file_opshub_agent_v1_agent_proto_msgTypes[6].OneofWrappers = []any{
+	file_opshub_agent_v1_agent_proto_msgTypes[9].OneofWrappers = []any{
 		(*ConnectRequest_Hello)(nil),
 		(*ConnectRequest_Heartbeat)(nil),
 	}
-	file_opshub_agent_v1_agent_proto_msgTypes[7].OneofWrappers = []any{
+	file_opshub_agent_v1_agent_proto_msgTypes[10].OneofWrappers = []any{
 		(*ConnectResponse_Welcome)(nil),
 		(*ConnectResponse_RotateCert)(nil),
 	}

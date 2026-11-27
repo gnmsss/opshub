@@ -26,7 +26,10 @@ func (f *customSetupAgent) Exec(ctx context.Context, r *agentv1.ExecRequest, opt
 	}
 	return f.setupAgent.Exec(ctx, r, opts...)
 }
-func (f *customSetupAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
+func (f *customSetupAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
+	if r.Path == f.confDir+"/opshub-00-common.conf" {
+		return f.setupAgent.ReadFile(ctx, r, opts...)
+	}
 	if r.Path != f.main {
 		f.t.Fatal("wrong main config", r.Path)
 	}

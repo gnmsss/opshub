@@ -320,6 +320,7 @@ var migrations = []string{
 	wave5aCEWorkloadsMigration,
 	wave5bHostOpsMigration,
 	nginxPathsMigration,
+	hostAddressMigration, // 45
 }
 
 // pgMigrationOverrides provides clean ALTER TABLE PostgreSQL equivalents for
@@ -442,6 +443,13 @@ func (s *Store) migrate() error {
 			if err := migrateNginxPaths(ctx, tx, s.db.Dialect()); err != nil {
 				tx.Rollback()
 				return fmt.Errorf("native nginx paths migration: %w", err)
+			}
+			stmt = "SELECT 1;"
+		}
+		if stmt == hostAddressMigration {
+			if err := migrateHostAddresses(ctx, tx, s.db.Dialect()); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("migration 45 host addresses: %w", err)
 			}
 			stmt = "SELECT 1;"
 		}
@@ -629,33 +637,36 @@ func (s *Store) CreateEnrollToken(ctx context.Context, userID int64, ttl time.Du
 // ---- servers ----
 
 type HostInfo struct {
-	Hostname        string   `json:"hostname"`
-	OS              string   `json:"os"`
-	Platform        string   `json:"platform"`
-	PlatformVersion string   `json:"platform_version"`
-	KernelVersion   string   `json:"kernel_version"`
-	Arch            string   `json:"arch"`
-	CPUCores        uint32   `json:"cpu_cores"`
-	MemTotal        uint64   `json:"mem_total"`
-	IPAddrs         []string `json:"ip_addrs"`
-	AgentVersion    string   `json:"agent_version"`
-	BootTime        int64    `json:"boot_time"`
-	Capabilities    []string `json:"capabilities,omitempty"`
+	Addresses       HostAddresses `json:"-"`
+	Hostname        string        `json:"hostname"`
+	OS              string        `json:"os"`
+	Platform        string        `json:"platform"`
+	PlatformVersion string        `json:"platform_version"`
+	KernelVersion   string        `json:"kernel_version"`
+	Arch            string        `json:"arch"`
+	CPUCores        uint32        `json:"cpu_cores"`
+	MemTotal        uint64        `json:"mem_total"`
+	IPAddrs         []string      `json:"ip_addrs"`
+	AgentVersion    string        `json:"agent_version"`
+	BootTime        int64         `json:"boot_time"`
+	Capabilities    []string      `json:"capabilities,omitempty"`
 }
 
 type Server struct {
-	OrgID            string   `json:"org_id,omitempty"`
-	Mode             string   `json:"mode"`
-	ID               string   `json:"id"`
-	Name             string   `json:"name"`
-	GroupID          string   `json:"group_id"`
-	Note             string   `json:"note"`
-	SecretHash       string   `json:"-"`
-	MTLSEnabled      bool     `json:"mtls_enabled"`
-	ActiveCertSHA256 string   `json:"-"`
-	Host             HostInfo `json:"host"`
-	CreatedAt        int64    `json:"created_at"`
-	LastSeenAt       *int64   `json:"last_seen_at"`
+	HostAddresses
+	OrgID              string   `json:"org_id,omitempty"`
+	Mode               string   `json:"mode"`
+	ID                 string   `json:"id"`
+	Name               string   `json:"name"`
+	GroupID            string   `json:"group_id"`
+	Note               string   `json:"note"`
+	SecretHash         string   `json:"-"`
+	MTLSEnabled        bool     `json:"mtls_enabled"`
+	ActiveCertSHA256   string   `json:"-"`
+	Host               HostInfo `json:"host"`
+	HostAddressSession string   `json:"-"`
+	CreatedAt          int64    `json:"created_at"`
+	LastSeenAt         *int64   `json:"last_seen_at"`
 }
 
 // ValidateEnrollToken performs a read-only check that token exists, has not
@@ -743,17 +754,18 @@ func (s *Store) RegisterServerWithGuard(ctx context.Context, token string, host 
 	hostJSON, _ := json.Marshal(host)
 	secret := RandomToken(32)
 	srv := &Server{
-		Mode:      "agent",
-		ID:        RandomToken(8),
-		Name:      host.Hostname,
-		Host:      host,
-		CreatedAt: now,
+		HostAddresses: agentInventoryAddresses(host),
+		Mode:          "agent",
+		ID:            RandomToken(8),
+		Name:          host.Hostname,
+		Host:          host,
+		CreatedAt:     now,
 	}
 	if srv.Name == "" {
 		srv.Name = srv.ID
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO servers (id, name, secret_hash, host_json, created_at, mode) VALUES (?, ?, ?, ?, ?, 'agent')`,
-		srv.ID, srv.Name, HashToken(secret), string(hostJSON), srv.CreatedAt); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO servers (id, name, secret_hash, host_json, created_at, mode, lan_ip, public_ip, public_ip_source) VALUES (?, ?, ?, ?, ?, 'agent', ?, ?, ?)`,
+		srv.ID, srv.Name, HashToken(secret), string(hostJSON), srv.CreatedAt, srv.LANIP, srv.PublicIP, srv.PublicIPSource); err != nil {
 		return nil, "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -768,13 +780,19 @@ func scanServer(row interface{ Scan(...any) error }) (*Server, error) {
 	var lastSeen sql.NullInt64
 	var groupID sql.NullString
 	var mtlsEnabled int
-	if err := row.Scan(&srv.ID, &srv.OrgID, &srv.Name, &srv.SecretHash, &hostJSON, &srv.CreatedAt, &lastSeen, &srv.Mode, &groupID, &mtlsEnabled, &srv.ActiveCertSHA256, &srv.Note); err != nil {
+	if err := row.Scan(&srv.ID, &srv.OrgID, &srv.Name, &srv.SecretHash, &hostJSON, &srv.CreatedAt, &lastSeen, &srv.Mode, &groupID, &mtlsEnabled, &srv.ActiveCertSHA256, &srv.Note,
+		&srv.LANIP, &srv.PublicIP, &srv.PublicIPSource); err != nil {
 		return nil, err
 	}
 	if srv.OrgID == "" {
 		srv.OrgID = "default"
 	}
-	_ = json.Unmarshal([]byte(hostJSON), &srv.Host)
+	var host hostInventoryRow
+	_ = json.Unmarshal([]byte(hostJSON), &host)
+	srv.Host, srv.HostAddressSession = host.HostInfo, host.Session
+	if srv.Mode == "agent" {
+		srv.HostAddresses = withLegacyNICFallback(srv.HostAddresses, srv.Host)
+	}
 	if lastSeen.Valid {
 		srv.LastSeenAt = &lastSeen.Int64
 	}
@@ -785,7 +803,7 @@ func scanServer(row interface{ Scan(...any) error }) (*Server, error) {
 	return srv, nil
 }
 
-const serverCols = `id, org_id, name, secret_hash, host_json, created_at, last_seen_at, mode, group_id, mtls_enabled, active_cert_sha256, note`
+const serverCols = `id, org_id, name, secret_hash, host_json, created_at, last_seen_at, mode, group_id, mtls_enabled, active_cert_sha256, note, lan_ip, public_ip, public_ip_source`
 
 func (s *Store) GetServer(ctx context.Context, id string) (*Server, error) {
 	srv, err := scanServer(s.db.QueryRowContext(ctx, `SELECT `+serverCols+` FROM servers WHERE id = ?`, id))
@@ -841,8 +859,9 @@ func (s *Store) ListServersByOrg(ctx context.Context, orgID string) ([]*Server, 
 
 func (s *Store) UpdateServerHost(ctx context.Context, id string, host HostInfo) error {
 	hostJSON, _ := json.Marshal(host)
-	_, err := s.db.ExecContext(ctx, `UPDATE servers SET host_json = ?, last_seen_at = ? WHERE id = ? AND mode='agent'`,
-		string(hostJSON), time.Now().Unix(), id)
+	addresses := agentInventoryAddresses(host)
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET host_json = ?, last_seen_at = ?, `+observedAddressAssignments+` WHERE id = ? AND mode='agent'`,
+		string(hostJSON), time.Now().Unix(), addresses.LANIP, addresses.PublicIP, addresses.PublicIPSource, id)
 	return err
 }
 

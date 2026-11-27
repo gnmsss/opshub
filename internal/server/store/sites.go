@@ -407,6 +407,24 @@ func (s *Store) GetSite(ctx context.Context, id int64) (*Site, error) {
 	return st, err
 }
 
+// MatchesSiteConfigRevision verifies the exact bytes of a registered site's
+// historical configuration, including the server, organization and disk name.
+func (s *Store) MatchesSiteConfigRevision(ctx context.Context, site *Site, name, config string) (bool, error) {
+	orgID := site.OrgID
+	if orgID == "" {
+		orgID = "default"
+	}
+	var found int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT 1 FROM sites s JOIN site_config_revisions r ON r.site_id = s.id AND r.org_id = s.org_id
+		WHERE s.id = ? AND s.org_id = ? AND s.server_id = ? AND s.name = ? AND r.config_text = ?
+		LIMIT 1`, site.ID, orgID, site.ServerID, name, config).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // ListSites returns all sites, or only those of serverID if non-empty.
 func (s *Store) ListSites(ctx context.Context, serverID string) ([]*Site, error) {
 	q, args := `SELECT `+siteCols+` FROM sites ORDER BY server_id, name`, []any{}

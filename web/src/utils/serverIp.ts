@@ -1,1 +1,1 @@
-export { resolveServerDisplayIPs } from '../serverIp.mjs'
+export { publicAddressHint, resolveServerDisplayIPs, serverAddressText } from '../serverIp.mjs'

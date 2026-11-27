@@ -1,4 +1,4 @@
-import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { resolveServerDisplayIPs, serverAddressText } from '../utils/serverIp'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { Avatar, Badge, Button, Dropdown, Flex, Layout, Select, Spin, Tooltip } from 'antd'
@@ -607,7 +607,13 @@ function AppShellInner({ user }: { user: User }) {
               className="oh-host-select"
               value={scopeServerId}
               onChange={(val) => setScopeServerId(val)}
-              popupMatchSelectWidth={260}
+              popupMatchSelectWidth={400}
+              labelRender={({ label }) => {
+                if (!selectedServer) return label
+                const { publicIP, privateIP } = resolveServerDisplayIPs(selectedServer)
+                return <span title={serverAddressText(selectedServer)}>{selectedServer.name} · {publicIP ?? privateIP ?? '-'}</span>
+              }}
+              showSearch={{ optionFilterProp: 'label' }}
               options={[
                 {
                   value: 'all',
@@ -615,7 +621,7 @@ function AppShellInner({ user }: { user: User }) {
                 },
                 ...servers.map((s) => ({
                   value: s.id,
-                  label: `${s.online ? '●' : '○'} ${s.name}${resolveServerDisplayIPs(s).primary ? ` · ${resolveServerDisplayIPs(s).primary}` : ''}`,
+                  label: `${s.online ? '●' : '○'} ${s.name} · ${serverAddressText(s)}`,
                 })),
               ]}
             />

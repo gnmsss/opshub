@@ -13,6 +13,7 @@ import (
 	"text/template"
 
 	sitedomain "opshub/internal/modules/site/domain"
+	"opshub/internal/modules/site/domain/nginxparser"
 	"opshub/internal/server/store"
 )
 
@@ -100,7 +101,7 @@ services:
 }
 
 // CommonConf is shared http-level config, written once per server.
-const CommonConf = `# Managed by OpsHub — do not edit.
+const CommonConf = nginxparser.ManagedCommonHeader + `
 map $http_upgrade $opshub_connection_upgrade {
     default upgrade;
     ''      close;
@@ -461,7 +462,7 @@ var confTmpl = template.Must(template.New("site").Funcs(template.FuncMap{
 	"indent8": func(s string) string {
 		return "        " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n        ")
 	},
-}).Parse(`# Managed by OpsHub — do not edit by hand; changes will be overwritten.
+}).Parse(nginxparser.ManagedSiteHeader + `
 # Site: {{.Name}} ({{.Type}})
 {{- if .RateLimitEnabled}}
 limit_req_zone $binary_remote_addr zone={{.RateLimitZone}}:10m rate={{.RateLimitRPS}}r/s;

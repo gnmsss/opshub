@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	agentv1 "opshub/gen/opshub/agent/v1"
+	"opshub/internal/modules/site/domain/nginxparser"
 	"opshub/internal/server/remote"
 	"opshub/internal/server/store"
 )
@@ -24,6 +25,7 @@ var (
 	errSitePair            = errors.New("证书与私钥无法配对，未修改网站配置")
 	errSiteGeneration      = errors.New("新证书文件未确认完整，未修改网站配置")
 	errSiteConfigRead      = errors.New("无法确认原网站配置，未修改网站配置")
+	ErrSiteConfigOwnership = errors.New("配置文件的 OpsHub 托管归属无法核验，未修改。若确认是该站点的历史托管文件，请恢复首行托管标记后重试")
 	errSiteConfigWrite     = errors.New("候选网站配置写入未确认；磁盘状态需要核对，未提交重载")
 	errSiteConfigTest      = errors.New("Nginx 配置检查结果未确认；候选磁盘状态需核对，未提交重载")
 	errSiteReloadUncertain = errors.New("Nginx 重载结果未确认；候选磁盘配置和证书仍保留，实际服务证书未核验")
@@ -86,6 +88,45 @@ type diskSiteConfig struct {
 	exists       bool
 	mode         uint32
 	owner, group string
+}
+
+func requireOwnedConfig(prior diskSiteConfig, header string) error {
+	if prior.exists && !nginxparser.HasHeader(string(prior.bytes), header) {
+		return ErrSiteConfigOwnership
+	}
+	return nil
+}
+
+func (m *Manager) requireSiteConfigOwnership(ctx context.Context, prior diskSiteConfig, s *store.Site, name string) error {
+	if err := requireOwnedConfig(prior, nginxparser.ManagedSiteHeader); err == nil {
+		return nil
+	}
+	// Older raw rollbacks wrote the revision without a header. An exact
+	// persisted match is evidence of ownership; the name alone is insufficient.
+	if m.store != nil && s.ID > 0 {
+		matched, err := m.store.MatchesSiteConfigRevision(ctx, s, name, string(prior.bytes))
+		if err != nil {
+			return errSiteConfigRead
+		}
+		if matched {
+			return nil
+		}
+	}
+	return ErrSiteConfigOwnership
+}
+
+func writeSiteCandidate(ctx context.Context, c agentv1.AgentControlServiceClient, prior, candidate diskSiteConfig) error {
+	if !prior.exists {
+		return remote.WriteNewFile(ctx, c, candidate.path, candidate.bytes, 0o644)
+	}
+	return remote.WriteFile(ctx, c, candidate.path, candidate.bytes, 0o644)
+}
+
+func managedSiteConfig(raw string) string {
+	if nginxparser.HasHeader(raw, nginxparser.ManagedSiteHeader) {
+		return raw
+	}
+	return nginxparser.ManagedSiteHeader + "\n" + raw
 }
 
 func readDiskSiteConfig(ctx context.Context, c agentv1.AgentControlServiceClient, p string) (diskSiteConfig, error) {

@@ -194,7 +194,7 @@ func TestParseNginxTestErrorAndApplyReportsLineWithRollback(t *testing.T) {
 	// Exercise applyLocked with realistic nginx -t failure and verify rollback + structured NginxError.
 	env := ResolveEnv(&store.WebEnv{Mode: "native", HTTPPort: 80, HTTPSPort: 443})
 	conf := env.ConfPath("example.com")
-	prior := "# prior valid config\n"
+	prior := managedSiteConfig("# prior valid config\n")
 	agent := &nginxErrorAgent{
 		certificateAgent: certificateAgent{
 			t:        t,

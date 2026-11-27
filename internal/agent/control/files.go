@@ -437,8 +437,19 @@ func (s *Service) WriteFile(stream agentv1.AgentControlService_WriteFileServer) 
 	if err := tmp.Close(); err != nil {
 		return toStatus(err)
 	}
-	if err := os.Rename(tmp.Name(), p); err != nil {
-		return toStatus(err)
+	if h.GetOverwrite() {
+		if err := os.Rename(tmp.Name(), p); err != nil {
+			return toStatus(err)
+		}
+	} else {
+		// The no-overwrite contract must hold at publication, not just
+		// when checking the path before receiving the upload.
+		if err := os.Link(tmp.Name(), p); err != nil {
+			return toStatus(err)
+		}
+		if err := os.Remove(tmp.Name()); err != nil {
+			return toStatus(err)
+		}
 	}
 	ok = true
 	fi, err := os.Lstat(p)

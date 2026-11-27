@@ -330,6 +330,12 @@ func TestPostgresFullDualEngineSuite(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("CreateSiteRevision: %v", err)
 	}
+	if got, err := st.MatchesSiteConfigRevision(ctx, site, site.Name, "server { listen 80; }"); err != nil || !got {
+		t.Fatalf("persisted revision ownership not found: %v (%v)", got, err)
+	}
+	if got, err := st.MatchesSiteConfigRevision(ctx, site, site.Name, "server { listen 81; }"); err != nil || got {
+		t.Fatalf("unrecorded config accepted: %v (%v)", got, err)
+	}
 
 	// 6. Runtimes & App Instances & HostOps notes/trash
 	rtRepo := runtimeinfra.NewRepository(pdb, pBox)

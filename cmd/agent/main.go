@@ -134,6 +134,7 @@ func run(args []string) error {
 	config := flags.String("config", defaultConfig, "agent credentials file (created by `register`)")
 	caCert := flags.String("ca-cert", "", "optional custom CA certificate PEM for verifying the OpsHub server")
 	trashDir := flags.String("trash-dir", os.Getenv("OPSHUB_TRASH_DIR"), "recycle-bin storage directory (default: OPSHUB_TRASH_DIR or /var/lib/opshub/trash)")
+	disableIMDS := flags.Bool("disable-imds-probe", os.Getenv("OPSHUB_DISABLE_IMDS_PROBE") == "1", "disable cloud instance metadata public-IP discovery")
 	_ = flags.Parse(args)
 
 	cleanTrashDir, err := control.ValidateTrashDir(*trashDir)
@@ -151,11 +152,12 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	if cleanTrashDir != "" {
+	if cleanTrashDir != "" || *disableIMDS {
 		if opts == nil {
 			opts = &agent.DialOptions{}
 		}
 		opts.TrashDir = cleanTrashDir
+		opts.DisableIMDSProbe = *disableIMDS
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

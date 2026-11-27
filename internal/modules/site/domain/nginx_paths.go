@@ -8,6 +8,10 @@ import (
 
 var nginxPathRE = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]+$`)
 
+func NativeNginxBinaries() []string {
+	return []string{"/usr/sbin/nginx", "/usr/local/sbin/nginx", "/usr/bin/nginx", "/usr/local/nginx/sbin/nginx", "/usr/local/openresty/nginx/sbin/nginx", "/www/server/nginx/sbin/nginx", "/opt/nginx/sbin/nginx"}
+}
+
 // ValidNginxPath permits only absolute, canonical paths; arguments are always
 // passed separately (never interpolated into a shell).
 func ValidNginxPath(p string) bool {

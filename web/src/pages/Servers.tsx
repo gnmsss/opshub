@@ -1,5 +1,5 @@
 import { useRequestScope } from '../hooks/useRequestScope'
-import { resolveServerDisplayIPs } from '../utils/serverIp'
+import { publicAddressHint, resolveServerDisplayIPs } from '../utils/serverIp'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { App, Button, Card, Drawer, Flex, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Table, Tag, Tooltip, Typography } from 'antd'
@@ -26,6 +26,7 @@ import DangerConfirmModal from '../components/common/DangerConfirmModal'
 import IncidentBanner from '../components/common/IncidentBanner'
 import PageHeader from '../components/common/PageHeader'
 import StatusPill from '../components/common/StatusPill'
+import ServerAddressValue from '../components/servers/ServerAddressValue'
 import {
   AgentLifecycleDrawer,
   BatchOrchestrationDrawer,
@@ -331,7 +332,7 @@ export default function ServersPage() {
       if (groupFilter && s.group_id !== groupFilter) return false
       if (tagFilter && !(s.tags ?? []).includes(tagFilter)) return false
       if (!q) return true
-      const ips = (s.host.ip_addrs ?? []).join(' ').toLowerCase()
+      const ips = resolveServerDisplayIPs(s).all.join(' ').toLowerCase()
       const tags = (s.tags ?? []).join(' ').toLowerCase()
       return (
         s.name.toLowerCase().includes(q) ||
@@ -348,7 +349,7 @@ export default function ServersPage() {
     {
       title: '主机名 / 分组',
       key: 'name',
-      width: 240,
+      width: 215,
       ellipsis: true,
       render: (_, s) => (
         <Flex vertical gap={3} style={{ minWidth: 0 }}>
@@ -378,34 +379,24 @@ export default function ServersPage() {
       ),
     },
     {
-      title: 'IP 地址',
-      key: 'ip',
-      width: 145,
-      ellipsis: true,
+      title: '公网 IP',
+      key: 'public-ip',
+      width: 126,
       render: (_, s) => {
         const ips = resolveServerDisplayIPs(s)
-        return (
-          <Flex vertical gap={2}>
-            {ips.primary && (
-              <Tooltip title={ips.primaryKind === 'public' ? '公网地址（网卡或观察到的连接来源）' : '内网地址'}>
-                <Typography.Text copyable className="oh-mono" style={{ fontSize: 12 }}>
-                  {ips.primary}
-                </Typography.Text>
-              </Tooltip>
-            )}
-            {ips.secondary.slice(0, 2).map((ip) => (
-              <Typography.Text key={ip} className="oh-mono" style={{ fontSize: 11.5, color: 'var(--oh-text-muted)' }}>
-                {ips.privateIPs.includes(ip) ? '内网 ' : '公网 '}{ip}
-              </Typography.Text>
-            ))}
-          </Flex>
-        )
+        return <ServerAddressValue ips={ips.publicIPs} hint={publicAddressHint(ips)} />
       },
+    },
+    {
+      title: '内网 IP',
+      key: 'private-ip',
+      width: 126,
+      render: (_, s) => <ServerAddressValue ips={resolveServerDisplayIPs(s).privateIPs} hint="宿主机内网地址" />,
     },
     {
       title: '系统与规格',
       key: 'os',
-      width: 170,
+      width: 144,
       ellipsis: true,
       render: (_, s) => (
         <Flex vertical gap={2}>
@@ -421,7 +412,7 @@ export default function ServersPage() {
     {
       title: '实时水位',
       key: 'resources',
-      width: 185,
+      width: 150,
       render: (_, s) => {
         const c = metricValue(s.metrics, 'cpu', { now })
         const m = metricValue(s.metrics, 'memory', { now })
@@ -456,7 +447,7 @@ export default function ServersPage() {
     {
       title: '状态与通道',
       key: 'agent',
-      width: 125,
+      width: 104,
       render: (_, s) => {
         const cap = agentControlCapability(s, { readFailed: failed, requestedAt, now: controlNow })
         return (

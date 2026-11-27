@@ -147,8 +147,8 @@ func TestNginxAdvancedConfigRenderingAndValidation(t *testing.T) {
 func TestApplyRawConfigRollbackRestoresDiskOnNginxTestFailure(t *testing.T) {
 	env := ResolveEnv(&store.WebEnv{Mode: "native", HTTPPort: 80, HTTPSPort: 443})
 	confPath := env.ConfPath("example.com")
-	prior := "server { listen 80; server_name example.com; }\n"
-	candidate := "server { listen 80; server_name example.com; unknown_opt 1; }\n"
+	prior := managedSiteConfig("server { listen 80; server_name example.com; }\n")
+	candidate := managedSiteConfig("server { listen 80; server_name example.com; unknown_opt 1; }\n")
 
 	agent := &nginxErrorAgent{
 		certificateAgent: certificateAgent{

@@ -143,6 +143,17 @@ func (h *Handler) ListServers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, servers)
 }
 
+// GetServer handles GET /api/servers/{id}.
+func (h *Handler) GetServer(w http.ResponseWriter, r *http.Request) {
+	srv, err := h.svc.GetServer(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, srv)
+}
+
 // UpdateServer handles PATCH /api/servers/{id} supporting name, group_id, tags, note.
 func (h *Handler) UpdateServer(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage

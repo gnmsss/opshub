@@ -1,6 +1,7 @@
 import { readAuditPage } from './auditRequest.mjs'
 import { readWebEnvironment } from './webDetection.mjs'
 import { readMetricHistory } from './metricValidity.mjs'
+import type { HostAddressFields, PublicIPSource } from './serverIp.mjs'
 import {
   extractApprovalRequired,
   type ApprovalRequiredEvent,
@@ -234,7 +235,7 @@ export interface AuditPage {
   health: { degraded: boolean; start_failures: number; finish_failures: number; last_failure_at: number }
 }
 
-export interface HostInfo {
+export interface HostInfo extends HostAddressFields {
   hostname: string
   os: string
   platform: string
@@ -288,6 +289,9 @@ export interface Server {
   connected_at?: number
   remote_addr?: string
   transport_peer?: string
+  public_ip?: string
+  lan_ip?: string
+  public_ip_source?: PublicIPSource | ''
   metrics?: Metrics
 }
 
@@ -707,10 +711,57 @@ export interface SiteInput {
   config: SiteConfig
 }
 
+export interface NginxDiscoverySource {
+  path: string
+  canonical_path?: string
+  line?: number
+  end_line?: number
+}
+
+export interface NginxDiscoveryCertificate {
+  path: string
+  status: string
+  not_after_unix?: number
+  dns_names?: string[]
+  common_name?: string
+  issuer?: string
+  fingerprint_sha256?: string
+}
+
+export interface NginxDiscoveryEntry {
+  id: string
+  protocol: 'http' | 'stream'
+  names?: string[]
+  kinds?: string[]
+  sources?: NginxDiscoverySource[]
+  listeners?: { address?: string; port?: number; transport?: string; ssl?: boolean; http2?: boolean; http3?: boolean; proxy_protocol?: boolean; default_server?: boolean }[]
+  routes?: { location?: string; kind: string; target?: string; upstream_members?: string[]; sni?: string; source?: NginxDiscoverySource }[]
+  certificates?: NginxDiscoveryCertificate[]
+  http_redirect_to_https?: boolean
+  preview?: string
+  tls_passthrough?: boolean
+  conflict?: boolean
+}
+
+export interface NginxDiscovery {
+  server_id: string
+  server_name: string
+  status: 'pending' | 'ready' | 'partial' | 'not_detected' | 'permission_denied' | 'unsupported' | 'offline' | 'unavailable'
+  discovery_mode?: 'static_fallback' | 'nginx_t'
+  truncated?: boolean
+  warnings?: string[]
+  observed_at?: number
+  refreshing: boolean
+  stale?: boolean
+  entries: NginxDiscoveryEntry[]
+}
+
 export const webApi = {
   envs: () => request<ServerWebEnv[]>('GET', '/api/web/envs'),
   env: (id: string, signal?: AbortSignal) => readWebEnvironment(id, signal),
   sites: () => request<Site[]>('GET', '/api/sites'),
+  nginxDiscovery: (scope: string, refresh: boolean, signal?: AbortSignal) =>
+    request<NginxDiscovery[]>('GET', `/api/sites/discovered?refresh=${refresh ? '1' : '0'}${scope === 'all' ? '' : `&server_id=${q(scope)}`}`, undefined, signal),
   createSite: (input: SiteInput) => request<Site>('POST', '/api/sites', input),
   updateSite: (id: number, input: SiteInput) => request<Site>('PUT', `/api/sites/${id}`, input),
   deleteSite: (id: number, removeRoot: boolean) =>

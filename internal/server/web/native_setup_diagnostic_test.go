@@ -21,6 +21,14 @@ type diagnosticAgent struct {
 	validationMode string
 }
 
+func (f *diagnosticAgent) ReadFile(ctx context.Context, r *agentv1.ReadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ReadFileResponse], error) {
+	if data, exists := f.files[r.Path]; exists {
+		f.calls = append(f.calls, "read "+r.Path)
+		return &setupRead{data: []byte(data)}, nil
+	}
+	return f.setupAgent.ReadFile(ctx, r, opts...)
+}
+
 func (f *diagnosticAgent) Exec(ctx context.Context, r *agentv1.ExecRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[agentv1.ExecResponse], error) {
 	cmd := strings.Join(r.Argv, " ")
 	if cmd == "nginx -v" {
@@ -83,7 +91,7 @@ func TestNativeSetupDiagnosticStages(t *testing.T) {
 				f := &diagnosticAgent{setupAgent: &setupAgent{t: t, st: st, id: e.ServerID, conf: "include /etc/nginx/conf.d/*.conf;"}, fail: stage, files: map[string]string{}}
 				const common = "/etc/nginx/conf.d/opshub-00-common.conf"
 				if existing {
-					f.files[common] = "PREVIOUS_CONFIG"
+					f.files[common] = CommonConf + "# earlier managed revision\n"
 				}
 				err := m.setupEnvWithControl(context.Background(), e, f, func(string) {})
 				var d *NativeSetupDiagnostic
@@ -122,7 +130,7 @@ func TestNativeSetupDiagnosticStages(t *testing.T) {
 					t.Fatal("write was restored or repeated")
 				}
 				for _, call := range f.calls {
-					if strings.Contains(call, "reload") || strings.HasPrefix(call, "read ") && call != "read /etc/nginx/nginx.conf" {
+					if strings.Contains(call, "reload") || strings.HasPrefix(call, "read ") && call != "read /etc/nginx/nginx.conf" && call != "read "+common {
 						t.Fatal("unexpected recovery/read/reload", f.calls)
 					}
 				}
@@ -164,7 +172,7 @@ func TestNativeSetupValidationStreamFailures(t *testing.T) {
 				f := &diagnosticAgent{setupAgent: &setupAgent{t: t, st: st, id: e.ServerID, conf: "include /etc/nginx/conf.d/*.conf;"}, validationMode: mode, files: map[string]string{}}
 				const common = "/etc/nginx/conf.d/opshub-00-common.conf"
 				if existing {
-					f.files[common] = "PREVIOUS_CONFIG"
+					f.files[common] = CommonConf + "# earlier managed revision\n"
 				}
 				err := m.setupEnvWithControl(context.Background(), e, f, func(string) {})
 				var got *NativeSetupDiagnostic
@@ -179,7 +187,7 @@ func TestNativeSetupValidationStreamFailures(t *testing.T) {
 					t.Fatal("restored or repeated write")
 				}
 				for _, call := range f.calls {
-					if strings.Contains(call, "reload") || strings.HasPrefix(call, "read ") && call != "read /etc/nginx/nginx.conf" {
+					if strings.Contains(call, "reload") || strings.HasPrefix(call, "read ") && call != "read /etc/nginx/nginx.conf" && call != "read "+common {
 						t.Fatal("recovery side effect")
 					}
 				}

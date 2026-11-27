@@ -66,7 +66,7 @@ type Config struct {
 	// NotificationTests is trusted deployment policy, not mutable by HTTP.
 	NotificationTests store.NotificationTestPolicy
 	// ComposeTicketPreview is opt-in and never changes the existing Compose routes.
-	ComposeTicketPreview bool
+	ComposeTicketPreview      bool
 	ComposeHealth             ComposeHealthPolicy
 	SSHLoopbackCheck          SSHLoopbackCheckPolicy
 	Entitlement               *entitlementapp.Service
@@ -228,6 +228,7 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("PUT /api/notification-channels/{id}", a.authedPerm("alerts", "write", a.updateNotificationChannel))
 	mux.Handle("DELETE /api/notification-channels/{id}", a.authedPerm("alerts", "write", a.deleteNotificationChannel))
 	mux.Handle("GET /api/servers", a.authed(a.listServersWave1))
+	mux.Handle("GET /api/servers/{id}", a.authed(a.getServerWave1))
 	mux.Handle("GET /api/ssh-servers", a.authedPerm("hosts", "read", a.listSSHServers))
 	mux.Handle("POST /api/ssh-servers", a.authedPerm("hosts", "write", a.createSSHServer))
 	mux.Handle("GET /api/ssh-servers/{id}", a.authedPerm("hosts", "read", a.getSSHServer))
@@ -283,6 +284,7 @@ func (a *API) Handler() http.Handler {
 
 	// Websites & certificates
 	mux.Handle("GET /api/web/envs", a.authedPerm("sites", "read", a.listWebEnvs))
+	mux.Handle("GET /api/sites/discovered", a.authed(a.listWebDiscovery))
 	mux.Handle("GET /api/servers/{id}/web/env", a.authedPerm("sites", "read", a.getWebEnv))
 	mux.Handle("POST /api/servers/{id}/web/env", a.authedPerm("sites", "write", a.setupWebEnv))
 	mux.Handle("GET /api/servers/{id}/web/native-setup", a.authedPerm("sites", "read", a.nativeSetupStatus))

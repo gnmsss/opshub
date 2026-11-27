@@ -56,6 +56,8 @@ func writeWebErr(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *web.ValidationError
 	var ne *web.NginxError
 	switch {
+	case errors.Is(err, web.ErrSiteConfigOwnership):
+		httpkit.WriteError(w, r, httpkit.Conflict(err.Error(), nil))
 	case errors.As(err, &ve):
 		httpkit.WriteError(w, r, httpkit.ValidationError(ve.Message, ve.Details))
 	case errors.As(err, &ne):

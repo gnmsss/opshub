@@ -192,6 +192,8 @@ func (s *fixtureWrite) CloseAndRecv() (*agentv1.WriteFileResponse, error) {
 		if fi, err := s.agent.root.Lstat(name); (err == nil && !fi.Mode().IsRegular()) || (err != nil && !errors.Is(err, os.ErrNotExist)) {
 			return nil, fixtureFailure
 		}
+	case s.agent.isConf(p):
+		// New managed config paths are published without clobbering.
 	case s.agent.isPEM(p) && !s.header.GetOverwrite():
 		if path.Base(p) == "privkey.pem" {
 			mode = 0600
