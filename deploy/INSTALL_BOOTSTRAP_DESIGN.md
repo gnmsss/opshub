@@ -50,11 +50,17 @@
 6. **Archive & inner checksum integrity + anti-tar-slip**:
    - Verifies downloaded `.tar.gz` exact byte `size` and `sha256` against the verified `manifest.json`.
    - Uses `umask 077`, canonical absolute `0700` `mktemp -d`, and `trap cleanup EXIT INT TERM HUP`.
-   - Before `tar -xzf` (with `--no-same-owner --no-same-permissions` when supported), inspects `tar -tvzf` and `tar -tzf` to reject symlinks (`l`), hardlinks (`h`), devices/FIFOs/sockets, absolute paths (`/...`), path traversal (`..`), AppleDouble (`._*`) / `.DS_Store`, and any entry outside the strict release allowlist (`opshub-server`, `opshub-server.sha256`, `install-server.sh`, `install.sh`, `SHA256SUMS`, `agents/opshub-agent-linux-*`).
-   - Verifies inner `SHA256SUMS` (must cover `opshub-server` and `install-server.sh`), `opshub-server.sha256`, and `agents/*.sha256` via `sha256sum -c` / `shasum -a 256 -c` when present.
+   - Before extraction, checks member types and paths using `tar -tvzf` and `tar -tzf`. Allows the Server, installers, Agent binaries and checksums, and the release notices described below. Rejects links, special files, unsafe paths, duplicate entries, and AppleDouble or `.DS_Store` metadata.
+   - Verifies inner `SHA256SUMS` (must cover `opshub-server`, `install-server.sh`, and any release notices), `opshub-server.sha256`, and `agents/*.sha256` via `sha256sum -c` / `shasum -a 256 -c` when present. Archives with release notices require `SHA256SUMS`.
 7. **Safe pipe `sudo` escalation & zero-arg UX**:
    - Runs directly if `uid == 0`; otherwise checks `sudo -n true`, falls back to `sudo ... </dev/tty` when a controlling terminal is available, and fails closed in non-interactive pipes without passwordless sudo with an explicit `curl ... | sudo bash` hint (never reads passwords from script pipe `stdin`).
    - Zero-argument invocation automatically passes `--listen :8080` to `install-server.sh`, lands cleanly in Web `/setup` first-time wizard, and prints the detected host URL (`http://<host-ip>:8080/setup`, bracketing IPv6 addresses as `http://[2001:db8::1]:8080/setup`) and one-time `Setup Token`.
+
+### CE offline archive contents and build
+
+Each new archive includes `LICENSE`, `NOTICE`, and the tracked files under `third_party/notices/`. The inventory at `third_party/notices/manifest.json` in Git is packaged as `third_party/notices/inventory.json` with the same bytes. The other notice paths are unchanged. This reserves the basename `manifest.json` for the external signed release manifest used by older upgrade clients.
+
+From a clean release checkout, run `make release VERSION=v2.1.2 RELEASE_OUTPUT=bin/release-v2.1.2-ce` with the approved `CE_RELEASE_PUBKEY_HEX`, Go, pnpm and Python 3. Use `PNPM='corepack pnpm'` with Corepack. The Make target builds for Linux amd64 and arm64, embeds the checkout's abbreviated commit in the binaries, and generates both offline archives, their checksum files and the unsigned release manifest in a new directory. Package metadata and release notes come from `deploy/ce-release.json`. Retain the generated manifest bytes for detached signing.
 
 ## 4. Usage
 

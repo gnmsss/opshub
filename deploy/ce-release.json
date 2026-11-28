@@ -1,0 +1,8 @@
+{
+  "version": "v2.1.2",
+  "min_from_version": "2.0.0",
+  "requires_db_migration": true,
+  "schema_version_target": 45,
+  "changelog_zh": "OpsHub v2.1.2：主机分列显示公网和内网 IP，支持多云 IMDS 与数据库迁移 45；只读发现本机 Nginx HTTP 站点、反代、四层 stream/SNI 路由及公开叶证书。",
+  "changelog_en": "OpsHub v2.1.2 adds separate public and private host addresses, multi-cloud IMDS, and schema migration 45. Read-only discovery covers local Nginx HTTP sites, reverse proxies, layer-4 stream/SNI routes, and public leaf certificates."
+}

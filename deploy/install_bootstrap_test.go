@@ -185,7 +185,7 @@ func sha256Hex(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func makeStandardReleaseTarball(t *testing.T, topDir, version, edition, arch string, tamperInnerSum bool) []byte {
+func makeStandardReleaseTarball(t *testing.T, topDir, version, edition, arch string, tamperInnerSum bool, notices ...tarItem) []byte {
 	t.Helper()
 	realInstallServer, err := os.ReadFile("install-server.sh")
 	if err != nil {
@@ -226,6 +226,11 @@ exit 0
 	items := []tarItem{}
 	if topDir != "" {
 		items = append(items, tarItem{Name: topDir + "/", Typeflag: tar.TypeDir, Mode: 0o755})
+	}
+	for _, notice := range notices {
+		shaSums += fmt.Sprintf("%s  %s\n", sha256Hex(notice.Body), notice.Name)
+		notice.Name = prefix + notice.Name
+		items = append(items, notice)
 	}
 	items = append(items,
 		tarItem{Name: prefix + "agents/", Typeflag: tar.TypeDir, Mode: 0o755},
@@ -1144,6 +1149,16 @@ func TestCEBootstrapEditionAndTarSecurityGuards(t *testing.T) {
 		cmd := exec.Command("bash", scriptPath, "--listen", e.bootstrapAddr, "--data", e.dataDir)
 		cmd.Env = e.baseEnv()
 		out, err := cmd.CombinedOutput()
+		if wantErrSubstr == "" {
+			if err != nil {
+				t.Fatalf("expected install to succeed, err=%v output:\n%s", err, string(out))
+			}
+			if _, err := os.Stat(e.binPath); err != nil {
+				t.Fatalf("expected installed binary: %v", err)
+			}
+			e.assertNoLeftoverTmp(t)
+			return
+		}
 		if err == nil || !strings.Contains(string(out), wantErrSubstr) {
 			t.Fatalf("expected failure containing %q, err=%v output:\n%s", wantErrSubstr, err, string(out))
 		}
@@ -1201,6 +1216,49 @@ func TestCEBootstrapEditionAndTarSecurityGuards(t *testing.T) {
 			{Name: "unexpected-payload.sh", Body: []byte("echo pwn")},
 		})
 		runCase(t, "ce", tb, "outside release allowlist")
+	})
+
+	t.Run("AcceptsChecksummedReleaseNotices", func(t *testing.T) {
+		tb := makeStandardReleaseTarball(t, "opshub-v2.1.0-linux-amd64", "v2.1.0", "ce", "amd64", false,
+			tarItem{Name: "LICENSE", Body: []byte("license")},
+			tarItem{Name: "NOTICE", Body: []byte("notice")},
+			tarItem{Name: "third_party/notices/inventory.json", Body: []byte("{}")},
+			tarItem{Name: "third_party/notices/go-modules/github.com/module@v1.0.0/LICENSE-3RD-PARTY.md", Body: []byte("module notice")},
+			tarItem{Name: "third_party/notices/go-toolchain/go1.26.5/PATENTS", Body: []byte("toolchain notice")},
+			tarItem{Name: "third_party/notices/npm/module@1.0.0/LICENSE", Body: []byte("package license")},
+		)
+		runCase(t, "ce", tb, "")
+	})
+
+	t.Run("RejectsDuplicateNoticeEntry", func(t *testing.T) {
+		tb := buildTarGz(t, []tarItem{
+			{Name: "opshub-server", Body: []byte("bin")},
+			{Name: "install-server.sh", Body: []byte("#!/bin/sh\n")},
+			{Name: "NOTICE", Body: []byte("notice")},
+			{Name: "./NOTICE", Body: []byte("second notice")},
+		})
+		runCase(t, "ce", tb, "duplicate release archive entry")
+	})
+
+	t.Run("RejectsReleaseManifestInsideNotices", func(t *testing.T) {
+		tb := buildTarGz(t, []tarItem{
+			{Name: "opshub-server", Body: []byte("bin")},
+			{Name: "install-server.sh", Body: []byte("#!/bin/sh\n")},
+			{Name: "third_party/notices/manifest.json", Body: []byte("{}")},
+		})
+		runCase(t, "ce", tb, "unexpected file under third_party/notices/")
+	})
+
+	t.Run("RejectsNoticeMissingFromSHA256SUMS", func(t *testing.T) {
+		server, installer := []byte("bin"), []byte("#!/bin/sh\n")
+		sums := fmt.Sprintf("%s  opshub-server\n%s  install-server.sh\n", sha256Hex(server), sha256Hex(installer))
+		tb := buildTarGz(t, []tarItem{
+			{Name: "opshub-server", Body: server},
+			{Name: "install-server.sh", Body: installer},
+			{Name: "SHA256SUMS", Body: []byte(sums)},
+			{Name: "NOTICE", Body: []byte("notice")},
+		})
+		runCase(t, "ce", tb, "SHA256SUMS does not cover all release notices")
 	})
 
 	t.Run("RejectsAppleDoubleAndDSStoreMetadataInTar", func(t *testing.T) {

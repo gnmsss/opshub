@@ -806,29 +806,31 @@ PYEOF
   # ---------------------------------------------------------------------------
   local TAR_VERBOSE="$TMP_DIR/tar-verbose.txt"
   local TAR_NAMES="$TMP_DIR/tar-names.txt"
+  local TAR_PATHS="$TMP_DIR/tar-paths.txt"
+  local NOTICE_FILES="$TMP_DIR/notice-files.txt"
   tar -tvzf "$ARCHIVE_FILE" > "$TAR_VERBOSE" || die "failed to inspect release archive entries"
   tar -tzf "$ARCHIVE_FILE" > "$TAR_NAMES" || die "failed to list release archive paths"
   [ -s "$TAR_NAMES" ] || die "release archive is empty"
-
-  # Reject any entry that is not a regular file (-) or directory (d): blocks symlinks (l),
-  # hardlinks (h), devices (c/b), FIFOs (p), sockets (s).
-  while IFS= read -r vline; do
-    [ -n "$vline" ] || continue
-    case "$vline" in
-      -*|d*) ;;
-      *)
-        die "unsafe tar entry type rejected (symlinks, hardlinks, and special files are forbidden): $vline"
-        ;;
-    esac
-  done < "$TAR_VERBOSE"
+  [ "$(wc -l < "$TAR_NAMES")" -eq "$(wc -l < "$TAR_VERBOSE")" ] || die "inconsistent release archive listings"
+  : > "$TAR_PATHS"
+  : > "$NOTICE_FILES"
 
   local TOP_DIR=""
   local TOP_DIR_SET=0
   local FOUND_SERVER=0
   local FOUND_INSTALLER=0
+  local NOTICE_SEGMENT='[A-Za-z0-9][A-Za-z0-9._+@-]*'
+  local NOTICE_TREE="third_party/notices/(go-modules|go-toolchain|npm)(/$NOTICE_SEGMENT)*"
 
+  local raw_path vline entry_type
   while IFS= read -r raw_path; do
-    [ -n "$raw_path" ] || continue
+    IFS= read -r vline <&3 || die "inconsistent release archive listings"
+    entry_type="${vline:0:1}"
+    case "$entry_type" in
+      -|d) ;;
+      *) die "unsafe tar entry type rejected (symlinks, hardlinks, and special files are forbidden): $vline" ;;
+    esac
+    [ -n "$raw_path" ] || die "empty release archive path"
     case "$raw_path" in
       /*) die "unsafe absolute path in archive: $raw_path" ;;
     esac
@@ -841,18 +843,26 @@ PYEOF
       p="${p#./}"
     done
     p="${p%/}"
-    [ -n "$p" ] || continue
+    if [ -z "$p" ]; then
+      [ "$entry_type" = d ] || die "invalid archive root entry: $raw_path"
+      printf '.\n' >> "$TAR_PATHS"
+      continue
+    fi
 
     # Reject AppleDouble metadata (._*) and .DS_Store in any segment
     case "/$p" in
       */._*|*/.DS_Store) die "unexpected metadata file in archive: $raw_path" ;;
     esac
+    if ! printf '%s' "$p" | LC_ALL=C grep -Eq "^$NOTICE_SEGMENT(/$NOTICE_SEGMENT)*$"; then
+      die "unsafe release archive path: $raw_path"
+    fi
+    printf '%s\n' "$p" >> "$TAR_PATHS"
 
     local first_seg="${p%%/*}"
     local rel=""
     if [ "$TOP_DIR_SET" -eq 0 ]; then
       case "$first_seg" in
-        opshub-server|opshub-server.sha256|install-server.sh|install.sh|SHA256SUMS|agents)
+        opshub-server|opshub-server.sha256|install-server.sh|install.sh|SHA256SUMS|agents|LICENSE|NOTICE|third_party)
           TOP_DIR=""
           TOP_DIR_SET=1
           ;;
@@ -868,7 +878,8 @@ PYEOF
 
     if [ -n "$TOP_DIR" ]; then
       if [ "$p" = "$TOP_DIR" ]; then
-        rel=""
+        [ "$entry_type" = d ] || die "archive top-level directory is not a directory: $raw_path"
+        continue
       elif [ "${p#"$TOP_DIR"/}" != "$p" ]; then
         rel="${p#"$TOP_DIR"/}"
       else
@@ -878,25 +889,40 @@ PYEOF
       rel="$p"
     fi
 
-    [ -n "$rel" ] || continue
-    case "$rel" in
-      opshub-server)
+    case "$entry_type:$rel" in
+      -:opshub-server)
         FOUND_SERVER=1 ;;
-      install-server.sh)
+      -:install-server.sh)
         FOUND_INSTALLER=1 ;;
-      opshub-server.sha256|install.sh|SHA256SUMS|agents)
+      -:opshub-server.sha256|-:install.sh|-:SHA256SUMS|d:agents|d:third_party|d:third_party/notices)
         ;;
-      agents/*)
+      -:agents/*)
         local agent_base="${rel#agents/}"
         if ! printf '%s' "$agent_base" | LC_ALL=C grep -Eq '^opshub-agent-linux-[a-z0-9]+(\.sha256)?$'; then
           die "unexpected file under agents/ in archive: $raw_path"
         fi
         ;;
+      -:LICENSE|-:NOTICE|-:third_party/notices/inventory.json)
+        printf '%s\n' "$rel" >> "$NOTICE_FILES"
+        ;;
+      d:third_party/notices/*)
+        printf '%s' "$rel" | LC_ALL=C grep -Eq "^$NOTICE_TREE$" \
+          || die "unexpected directory under third_party/notices/: $raw_path"
+        ;;
+      -:third_party/notices/*)
+        printf '%s' "$rel" | LC_ALL=C grep -Eq "^$NOTICE_TREE/$NOTICE_SEGMENT/(LICENSE(-[A-Z0-9-]+(\.md)?)?|PATENTS)$" \
+          || die "unexpected file under third_party/notices/: $raw_path"
+        printf '%s\n' "$rel" >> "$NOTICE_FILES"
+        ;;
       *)
         die "unexpected file outside release allowlist in archive: $raw_path"
         ;;
     esac
-  done < "$TAR_NAMES"
+  done < "$TAR_NAMES" 3< "$TAR_VERBOSE"
+
+  local DUPLICATE_PATH
+  DUPLICATE_PATH="$(LC_ALL=C awk 'seen[$0]++ { print; exit }' "$TAR_PATHS")"
+  [ -z "$DUPLICATE_PATH" ] || die "duplicate release archive entry: $DUPLICATE_PATH"
 
   [ "$FOUND_SERVER" -eq 1 ] || die "release archive is missing opshub-server"
   [ "$FOUND_INSTALLER" -eq 1 ] || die "release archive is missing install-server.sh"
@@ -959,6 +985,20 @@ PYEOF
     LC_ALL=C grep -Eq '^[0-9a-fA-F]{64}[[:space:]]+\*?(\./)?install-server\.sh$' "$PKG_DIR/SHA256SUMS" \
       || die "SHA256SUMS does not cover install-server.sh"
     info "Verified inner SHA256SUMS manifest"
+  fi
+  if [ -s "$NOTICE_FILES" ]; then
+    [ -f "$PKG_DIR/SHA256SUMS" ] || die "release notices require SHA256SUMS"
+    LC_ALL=C awk '
+      FNR == NR {
+        name = $2
+        sub(/^\*/, "", name)
+        sub(/^\.\//, "", name)
+        covered[name] = 1
+        next
+      }
+      !($0 in covered) { missing = 1 }
+      END { exit missing }
+    ' "$PKG_DIR/SHA256SUMS" "$NOTICE_FILES" || die "SHA256SUMS does not cover all release notices"
   fi
   if [ -f "$PKG_DIR/opshub-server.sha256" ]; then
     verify_checksum_manifest "$PKG_DIR" "$PKG_DIR/opshub-server.sha256"

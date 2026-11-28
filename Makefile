@@ -4,27 +4,16 @@ CE_RELEASE_PUBKEY_HEX ?=
 ALLOW_PLACEHOLDER_RELEASE_KEY ?= 0
 PLACEHOLDER_CE_PUBKEY := 6f1c8a9b3d4e5f2019a7c8b4e3d2f1a09876543210fedcba0123456789abcdef
 
-LDFLAGS := -s -w -X opshub/internal/common/version.Version=$(VERSION) -X opshub/internal/common/version.Commit=$(COMMIT)
+LDFLAGS = -s -w -X opshub/internal/common/version.Version=$(VERSION) -X opshub/internal/common/version.Commit=$(COMMIT) $(CE_RELEASE_KEY_LDFLAG)
 ifneq ($(strip $(CE_RELEASE_PUBKEY_HEX)),)
-LDFLAGS += -X opshub/internal/modules/sysupgrade/app.DefaultCEReleasePublicKeyHex=$(CE_RELEASE_PUBKEY_HEX)
+CE_RELEASE_KEY_LDFLAG := -X opshub/internal/modules/sysupgrade/app.DefaultCEReleasePublicKeyHex=$(CE_RELEASE_PUBKEY_HEX)
 endif
-GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
+GOBUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 
 # Agent platforms served by opshub-server for `install.sh`.
 AGENT_PLATFORMS ?= linux/amd64 linux/arm64
 
-# Portable tar flags to strip macOS BSD extended attributes (e.g. com.apple.provenance)
-# so Linux GNU tar unpacks release archives with zero LIBARCHIVE.xattr warnings.
-TAR_XATTR_FLAGS := $(strip $(shell \
-	flags=""; \
-	if tar --version 2>&1 | grep -qi bsdtar; then \
-		for f in --no-xattrs --no-mac-metadata; do \
-			tar $$f -cf /dev/null -T /dev/null >/dev/null 2>&1 && flags="$$flags $$f"; \
-		done; \
-	elif tar --help 2>&1 | grep -q -- '--no-xattrs'; then \
-		flags="--no-xattrs"; \
-	fi; \
-	echo "$$flags"))
+PNPM ?= pnpm
 
 .PHONY: all build proto web server agents release verify-release-pubkeys dev dev-web dev-agent test
 
@@ -50,7 +39,7 @@ proto:
 	buf generate
 
 web:
-	cd web && pnpm install --frozen-lockfile && pnpm build
+	cd web && $(PNPM) install --frozen-lockfile && $(PNPM) build
 
 server:
 	$(GOBUILD) -o bin/opshub-server ./cmd/server
@@ -62,21 +51,29 @@ agents:
 		GOOS=$$os GOARCH=$$arch $(GOBUILD) -o bin/agents/opshub-agent-$$os-$$arch ./cmd/agent || exit 1; \
 	done
 
-# Release packages for Linux servers: bin/release/opshub-<version>-linux-<arch>.tar.gz
-# Each contains opshub-server for that arch, agents for all AGENT_PLATFORMS and
-# install-server.sh.
+# Freeze a clean CE commit and produce the offline archives and unsigned release manifest.
 RELEASE_ARCHS ?= amd64 arm64
-release: verify-release-pubkeys web agents
-	@for arch in $(RELEASE_ARCHS); do \
-		name=opshub-$(VERSION)-linux-$$arch; d=bin/release/$$name; \
-		echo "packaging $$name"; \
-		mkdir -p $$d/agents; \
-		GOOS=linux GOARCH=$$arch $(GOBUILD) -o $$d/opshub-server ./cmd/server || exit 1; \
-		cp bin/agents/opshub-agent-* $$d/agents/; \
-		cp deploy/install-server.sh $$d/; \
-		COPYFILE_DISABLE=1 tar $(TAR_XATTR_FLAGS) -C bin/release -czf bin/release/$$name.tar.gz $$name || exit 1; \
-	done
-	@ls -lh bin/release/*.tar.gz
+RELEASE_OUTPUT ?= bin/release
+RELEASE_METADATA ?= deploy/ce-release.json
+release: override COMMIT := $(shell git rev-parse --short=9 HEAD)
+release: verify-release-pubkeys web
+	@set -eu; \
+		test -z "$$(git status --porcelain)" || { echo "release requires a clean Git worktree" >&2; exit 1; }; \
+		test ! -e "$(RELEASE_OUTPUT)" || { echo "release output already exists: $(RELEASE_OUTPUT)" >&2; exit 1; }; \
+		release_sha=$$(git rev-parse HEAD); \
+		build_dir=$$(mktemp -d); \
+		trap 'rm -rf "$$build_dir"' EXIT; \
+		for arch in amd64 arm64; do \
+			GOOS=linux GOARCH=$$arch $(GOBUILD) -buildvcs=false -o "$$build_dir/agent-$$arch" ./cmd/agent; \
+		done; \
+		for arch in $(RELEASE_ARCHS); do \
+			GOOS=linux GOARCH=$$arch $(GOBUILD) -buildvcs=false -o "$$build_dir/server-$$arch" ./cmd/server; \
+		done; \
+		if [ "$$(git rev-parse HEAD)" != "$$release_sha" ] || [ -n "$$(git status --porcelain)" ]; then \
+			echo "release checkout changed during the build" >&2; exit 1; \
+		fi; \
+		python3 deploy/package-ce.py --version "$(VERSION)" --commit "$(COMMIT)" \
+			--metadata "$(RELEASE_METADATA)" --binaries "$$build_dir" --output "$(RELEASE_OUTPUT)" --arches $(RELEASE_ARCHS)
 
 # Local development: run the server on :8080 (API + embedded UI if built).
 dev:
