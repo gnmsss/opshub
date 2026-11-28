@@ -52,11 +52,11 @@
 
 ---
 
-### In preparation for v2.1.2
+### What's new in v2.1.2
 
 The server views show separate public and private IP addresses. A v2.1.2 Agent reports a verified public interface address or one from cloud instance metadata. The public column shows `-` when no public observation is available. Private NAT and loopback addresses are excluded from the public column. A trusted public connection source for an older Agent is labeled separately.
 
-**Websites & SSL Certificates** will list existing host Nginx domains, HTTP reverse-proxy routes, layer-4 `stream` and SNI listeners, and public leaf certificates with their expiry dates. The discovered inventory and sanitized previews are read-only. Configuration editing applies to OpsHub-managed sites.
+**Websites & SSL Certificates** lists existing host Nginx domains, HTTP reverse-proxy routes, layer-4 `stream` and SNI listeners, and public leaf certificates with their expiry dates. The discovered inventory and sanitized previews are read-only. Configuration editing applies to OpsHub-managed sites.
 
 ---
 
@@ -70,17 +70,17 @@ Run the following on the Linux server that will host the Web console. The bootst
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
 ```
 
-The default installation selects the latest signed stable CE release and listens on HTTP port `8080`. Use `--domain` for Let's Encrypt HTTPS once DNS points at the host and ports 80 and 443 are open.
+The default installation uses the signed stable CE release marked Latest on GitHub and listens on HTTP port `8080`. Use `--domain` for Let's Encrypt HTTPS once DNS points at the host and ports 80 and 443 are open.
 
 ```bash
 # Install with automatic HTTPS.
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
 
 # Pin a published release and choose a data directory.
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.1 --listen :8080 --data /srv/opshub
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.2 --listen :8080 --data /srv/opshub
 
 # Pass the version to the privileged installer through its environment.
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.1 bash
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.2 bash
 ```
 
 The installer also accepts `--mirror https://mirror.example.com` or `OPSHUB_GITHUB_MIRROR` to replace the GitHub download base with an HTTPS mirror. Pass environment values on the `sudo env … bash` side of the pipe. For your own TLS certificate with `--listen`, set `OPSHUB_TLS_CERT` and `OPSHUB_TLS_KEY` in the server's systemd environment.
@@ -99,14 +99,14 @@ For a server without Internet access, transfer the matching Agent binary and its
 
 ### Install Offline or Upgrade an Existing Installation
 
-For a **fresh offline installation**, download the archive and its `.sha256` sidecar from the [CE releases page](https://github.com/gnmsss/opshub/releases). Transfer the files and verify both the archive and the extracted files before invoking the service installer. This example uses the published v2.1.1 amd64 package.
+For a **fresh offline installation**, download the archive and its `.sha256` sidecar for your architecture. Transfer both files and verify the archive and the extracted files before running the service installer. The example uses `linux/amd64`. On `linux/arm64`, set `archive` to `opshub-offline-v2.1.2-linux-arm64.tar.gz`. [CE v2.1.2 release](https://github.com/gnmsss/opshub/releases/tag/v2.1.2)
 
 ```bash
-archive=opshub-offline-v2.1.1-linux-amd64.tar.gz
-sha256sum -c "$archive.sha256"
-tar -xzf "$archive"
-cd "${archive%.tar.gz}"
-sha256sum -c SHA256SUMS
+archive=opshub-offline-v2.1.2-linux-amd64.tar.gz
+sha256sum -c "$archive.sha256" &&
+tar -xzf "$archive" &&
+cd "${archive%.tar.gz}" &&
+sha256sum -c SHA256SUMS &&
 sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 ```
 

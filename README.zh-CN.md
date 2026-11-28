@@ -52,11 +52,11 @@
 
 ---
 
-### v2.1.2 发布准备中
+### v2.1.2 更新
 
 主机页面分列展示公网与内网 IP。v2.1.2 Agent 从经过校验的网卡地址或云实例元数据获取公网地址，缺少公网观测时显示 `-`。NAT 内网地址和回环地址不进入公网列。旧版 Agent 的受信公网连接来源会单独标记。
 
-**「网站与 SSL 证书」**将列出宿主机已有 Nginx 域名、HTTP 反代路由、四层 `stream` 和 SNI 监听，以及公开叶证书与到期时间。发现清单和脱敏配置预览均为只读，配置编辑适用于 OpsHub 托管站点。
+**「网站与 SSL 证书」**会列出宿主机已有 Nginx 域名、HTTP 反代路由、四层 `stream` 和 SNI 监听，以及公开叶证书与到期时间。发现清单和脱敏配置预览均为只读，配置编辑适用于 OpsHub 托管站点。
 
 ---
 
@@ -70,17 +70,17 @@
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash
 ```
 
-默认安装最新已签名的 CE 稳定版，使用 HTTP 监听 `8080` 端口。域名已解析到该主机且开放 80 和 443 端口时，可以用 `--domain` 启用 Let's Encrypt HTTPS。
+默认安装 GitHub 标记为 Latest 的已签名 CE 稳定版，使用 HTTP 监听 `8080` 端口。域名已解析到该主机且开放 80 和 443 端口时，可以用 `--domain` 启用 Let's Encrypt HTTPS。
 
 ```bash
 # 安装并启用自动 HTTPS。
 curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --domain ops.example.com
 
 # 指定已发布版本与自定义数据目录。
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.1 --listen :8080 --data /srv/opshub
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo bash -s -- --version v2.1.2 --listen :8080 --data /srv/opshub
 
 # 通过环境变量将版本传给提权后的安装脚本。
-curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.1 bash
+curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sudo env OPSHUB_VERSION=v2.1.2 bash
 ```
 
 可用 `--mirror https://mirror.example.com` 或 `OPSHUB_GITHUB_MIRROR` 将 GitHub 下载入口替换为 HTTPS 镜像。在管道的 `sudo env … bash` 一侧传递环境变量。使用 `--listen` 并自备 TLS 证书时，在控制面的 systemd 环境中设置 `OPSHUB_TLS_CERT` 和 `OPSHUB_TLS_KEY`。
@@ -99,14 +99,14 @@ curl -fsSL https://raw.githubusercontent.com/gnmsss/opshub/main/install.sh | sud
 
 ### 离线安装或升级现有实例
 
-**全新离线安装**时，从 [CE 发行页面](https://github.com/gnmsss/opshub/releases) 下载对应架构的压缩包和 `.sha256` 文件。转移后先核验压缩包及解包文件，再执行服务安装脚本。以下使用已发布的 v2.1.1 amd64 包。
+**全新离线安装**时，下载对应架构的压缩包和 `.sha256` 文件。转移后先核验压缩包及解包文件，再执行服务安装脚本。以下以 `linux/amd64` 为例。在 `linux/arm64` 上，将 `archive` 设为 `opshub-offline-v2.1.2-linux-arm64.tar.gz`。[CE v2.1.2 发行页](https://github.com/gnmsss/opshub/releases/tag/v2.1.2)
 
 ```bash
-archive=opshub-offline-v2.1.1-linux-amd64.tar.gz
-sha256sum -c "$archive.sha256"
-tar -xzf "$archive"
-cd "${archive%.tar.gz}"
-sha256sum -c SHA256SUMS
+archive=opshub-offline-v2.1.2-linux-amd64.tar.gz
+sha256sum -c "$archive.sha256" &&
+tar -xzf "$archive" &&
+cd "${archive%.tar.gz}" &&
+sha256sum -c SHA256SUMS &&
 sudo ./install-server.sh --listen :8080 --data /var/lib/opshub
 ```
 
